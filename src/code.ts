@@ -352,7 +352,7 @@ function isAvatarCollection(node: SceneNode): boolean {
 
 // Check if node is an icon or vector / graphic asset container
 function isIconOrAsset(node: SceneNode, isRoot: boolean): boolean {
-  if (node.type === "DOCUMENT" || node.type === "PAGE") return false;
+  if ((node.type as string) === "DOCUMENT" || (node.type as string) === "PAGE") return false;
   if (node.type === "TEXT") return false;
 
   // Root screen frames/artboards should not be treated as assets
@@ -818,16 +818,18 @@ async function processNode(
 
     const isWrap = (frame as any).layoutWrap === "WRAP";
 
+    const primaryAlign = frame.primaryAxisAlignItems || (frame as any).primaryAxisAlignment;
     let justifyContent = "flex-start";
-    if (frame.primaryAxisAlignment === "CENTER") justifyContent = "center";
-    if (frame.primaryAxisAlignment === "MAX") justifyContent = "flex-end";
-    if (frame.primaryAxisAlignment === "SPACE_BETWEEN")
+    if (primaryAlign === "CENTER") justifyContent = "center";
+    if (primaryAlign === "MAX") justifyContent = "flex-end";
+    if (primaryAlign === "SPACE_BETWEEN")
       justifyContent = "space-between";
 
+    const counterAlign = frame.counterAxisAlignItems || (frame as any).counterAxisAlignment;
     let alignItems = "flex-start";
-    if (frame.counterAxisAlignment === "CENTER") alignItems = "center";
-    if (frame.counterAxisAlignment === "MAX") alignItems = "flex-end";
-    if (frame.counterAxisAlignment === "BASELINE") alignItems = "baseline";
+    if (counterAlign === "CENTER") alignItems = "center";
+    if (counterAlign === "MAX") alignItems = "flex-end";
+    if (counterAlign === "BASELINE") alignItems = "baseline";
 
     extracted.layout = {
       mode,

@@ -1,6 +1,6 @@
 {
   "name": "FigStyles - AI & CSS Extractor",
-  "id": "fig-styles",
+  "id": "1679731265518955958",
   "api": "1.0.0",
   "main": "dist/code.js",
   "ui": "dist/ui.html",
@@ -10,6 +10,7 @@
     "figma",
     "dev"
   ],
+  "documentAccess": "dynamic-page",
   "networkAccess": {
     "allowedDomains": [
       "none"

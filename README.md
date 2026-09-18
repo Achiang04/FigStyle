@@ -1,6 +1,13 @@
 # FigStyles 🚀
 > **1-Click Deep Design Spec, Styles, and SVG Asset Extractor for Figma & AI Coding Agents**
 
+[![Figma Community Plugin](https://img.shields.io/badge/Figma_Community-FigStyles-blue?logo=figma)](https://www.figma.com/community/plugin/1679731265518955958/figstyles-ai-css-extractor)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+🔗 **Figma Community:** [https://www.figma.com/community/plugin/1679731265518955958/figstyles-ai-css-extractor](https://www.figma.com/community/plugin/1679731265518955958/figstyles-ai-css-extractor)
+
+![FigStyles Banner](assets/cover-art.jpg)
+
 When you copy CSS in Figma natively, it only copies the outermost parent node, ignoring all child wrappers, typography, padding/gaps, and vector icons. 
 
 **FigStyles** solves this by recursively traversing the selected screen, extracting exact AutoLayout spacing tokens, rich typography segments, and exporting raw `<svg>` code for all vector icons on the screen in **one single copy action**.
@@ -27,15 +34,22 @@ When you copy CSS in Figma natively, it only copies the outermost parent node, i
 
 ---
 
-## 🛠️ How to Install in Figma Desktop (30 Seconds)
+## ⚡ Install & Run from Figma (1 Click)
 
-1. Open **Figma Desktop** and enter any design file.
-2. Navigate to the top menu:
-   - **Plugins ➔ Development ➔ New plugin...**
-3. Select **Figma design**, then click **Next**.
-4. Choose **Custom UI** (or **Run once**), then click **Save as** and name it `FigStyle`.
-5. Click **Open folder** from the success prompt, then replace the default contents with your local `manifest.json` and `dist` folder.
-6. FigStyles is now installed and ready to run from **Plugins ➔ Development ➔ FigStyles - AI & CSS Extractor**!
+You can now use **FigStyles** directly inside Figma without any manual file setups:
+
+### Option 1: Via Figma Community (Direct Link)
+1. Open the [**FigStyles on Figma Community**](https://www.figma.com/community/plugin/1679731265518955958/figstyles-ai-css-extractor) listing:
+   👉 **[https://www.figma.com/community/plugin/1679731265518955958/figstyles-ai-css-extractor](https://www.figma.com/community/plugin/1679731265518955958/figstyles-ai-css-extractor)**
+2. Click **Open in...** or **Save** to add it to your Figma workspace.
+
+### Option 2: Directly inside any Figma Design File
+1. Open any Figma file or project.
+2. Press `Shift + I` (or click the **Resources** icon in the toolbar) and switch to the **Plugins** tab.
+3. Search for **`FigStyles`** (or **`FigStyles - AI & CSS Extractor`**).
+4. Click **Run** (you can also click the bookmark icon to save it to your favorites).
+
+> 💡 **Quick Launch Shortcut:** After running it once, you can re-launch it anytime by pressing `Option + Cmd + P` (Mac) or `Alt + Ctrl + P` (Windows).
 
 ---
 
