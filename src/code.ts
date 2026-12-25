@@ -1,4 +1,8 @@
 /// <reference types="@figma/plugin-typings" />
+import {
+  describeFrames, groupAlike, hasSheet, hashContent, isModalName, layoutSignature,
+  nameResolver, relativePosition, sanitizeFileName,
+} from "./sync";
 
 // Show UI with comfortable dimensions
 figma.showUI(__html__, { width: 540, height: 680, themeColors: true });
@@ -12,6 +16,63 @@ figma.on("selectionchange", () => {
 figma.ui.onmessage = async (msg: { type: string; options?: any }) => {
   if (msg.type === "extract") {
     await extractCurrentSelection(msg.options);
+  } else if (msg.type === "scan-screens") {
+    await scanScreens(msg.options);
+  } else if (msg.type === "get-containers") {
+    await sendContainers(msg.options.pageId);
+  } else if (msg.type === "get-pages") {
+    figma.ui.postMessage({
+      type: "pages-loaded",
+      source: figma.root.name,
+      pages: figma.root.children.map((p) => ({ id: p.id, name: p.name })),
+    });
+  } else if (msg.type === "get-git-settings") {
+    try {
+      const settings = await figma.clientStorage.getAsync("figstyle_git_settings");
+      figma.ui.postMessage({ type: "git-settings-loaded", settings: settings || null });
+    } catch (e: any) {
+      figma.ui.postMessage({ type: "git-settings-loaded", settings: null });
+    }
+  } else if (msg.type === "save-git-settings") {
+    try {
+      await figma.clientStorage.setAsync("figstyle_git_settings", msg.options);
+      figma.ui.postMessage({ type: "git-settings-saved" });
+      figma.notify("GitHub settings saved!", { timeout: 1500 });
+    } catch (e: any) {
+      figma.notify(`Failed to save settings: ${e?.message || e}`);
+    }
+  } else if (msg.type === "export-asset-png") {
+    try {
+      const node = await figma.getNodeByIdAsync(msg.options?.nodeId);
+      if (node && "exportAsync" in node) {
+        const bytes = await (node as SceneNode).exportAsync({
+          format: "PNG",
+          constraint: {
+            type: "SCALE",
+            value: msg.options?.scale || 2,
+          },
+        });
+        const base64 = uint8ArrayToBase64(bytes);
+        figma.ui.postMessage({
+          type: "asset-png-exported",
+          requestId: msg.options?.requestId,
+          base64: base64,
+          name: node.name,
+        });
+      } else {
+        figma.ui.postMessage({
+          type: "asset-png-error",
+          requestId: msg.options?.requestId,
+          error: "Node not found or not exportable",
+        });
+      }
+    } catch (e: any) {
+      figma.ui.postMessage({
+        type: "asset-png-error",
+        requestId: msg.options?.requestId,
+        error: e?.message || String(e),
+      });
+    }
   } else if (msg.type === "notify") {
     figma.notify(msg.options?.message || "Notification", {
       timeout: msg.options?.timeout || 2000,
@@ -78,16 +139,19 @@ interface ExtractedNode {
     textAlign?: string;
   };
   assetKey?: string;
+  component?: { name: string; file: string; properties?: Record<string, string | boolean> };
   children?: ExtractedNode[];
 }
 
 interface ExtractedAsset {
+  id?: string;
   name: string;
   type: "vector" | "image";
   width: number;
   height: number;
   svg: string;
   dataUri?: string;
+  png?: Uint8Array; // full-size bytes, screen sync only
 }
 
 interface AssetMap {
@@ -139,22 +203,10 @@ function gradientToCss(paint: GradientPaint): string {
   }
 }
 
-// Sanitize string to clean identifier (kebab or camel)
-function sanitizeIdentifier(name: string, casing: "kebab" | "camel" = "kebab"): string {
-  let cleaned = name.replace(/[^a-zA-Z0-9_-]/g, " ").trim();
-  if (!cleaned) cleaned = "element";
-
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (casing === "camel") {
-    return parts
-      .map((p, i) =>
-        i === 0
-          ? p.toLowerCase()
-          : p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()
-      )
-      .join("");
-  }
-  return parts.map((p) => p.toLowerCase()).join("-");
+// Sanitize string to clean kebab-case identifier
+function sanitizeIdentifier(name: string): string {
+  const cleaned = name.replace(/[^a-zA-Z0-9_-]/g, " ").trim() || "element";
+  return cleaned.split(/\s+/).map((p) => p.toLowerCase()).join("-");
 }
 
 // Map Figma font weight style string to numeric / CSS string
@@ -583,7 +635,7 @@ async function exportNodeToSvg(node: SceneNode): Promise<string | null> {
 // Extract image asset as lightweight PNG & base64 dataUri
 async function exportNodeToImage(
   node: SceneNode,
-  maxDimension: number = 120
+  maxDimension: number = 360
 ): Promise<{ dataUri: string; svgPreview: string } | null> {
   const exportTask = (async () => {
     try {
@@ -620,18 +672,91 @@ async function exportNodeToImage(
   return withTimeout(exportTask, 6000, null);
 }
 
+type ComponentTarget = ComponentNode | ComponentSetNode;
+
+interface SyncContext {
+  components: Map<string, { node: ComponentTarget; file: string }>;
+  warnings: string[];
+}
+
+interface ProcessOptions {
+  includeHidden?: boolean;
+  maxSvgCount?: number;
+  sync?: SyncContext;
+}
+
+async function exportPng(node: SceneNode, scale: number, ms = 20000): Promise<Uint8Array | null> {
+  const task = node
+    .exportAsync({ format: "PNG", constraint: { type: "SCALE", value: scale } })
+    .catch(() => null);
+  return withTimeout<Uint8Array | null>(task, ms, null);
+}
+
+// Inside a component instance, keep only what can differ per use: texts, icons, nested components.
+// shortcut: nested colour/size overrides are dropped, keep the subtree if agents need them.
+function instanceContent(nodes: ExtractedNode[]): ExtractedNode[] {
+  const out: ExtractedNode[] = [];
+  for (const n of nodes) {
+    if (n.typography || n.assetKey || n.component) out.push(n);
+    else out.push(...instanceContent(n.children || []));
+  }
+  return out;
+}
+
+async function componentRef(node: InstanceNode, sync: SyncContext): Promise<ExtractedNode["component"]> {
+  const main = await node.getMainComponentAsync();
+  if (!main) return undefined;
+  const target: ComponentTarget = main.parent && main.parent.type === "COMPONENT_SET" ? main.parent : main;
+  let entry = sync.components.get(target.id);
+  if (!entry) {
+    // The id keeps same-named components apart without reading the whole file to find them.
+    const id = target.id.replace(/[^a-zA-Z0-9]+/g, "_");
+    entry = { node: target, file: `components/${sanitizeFileName(target.name)}-${id}.json` };
+    sync.components.set(target.id, entry);
+  }
+  const properties: Record<string, string | boolean> = {};
+  for (const [key, prop] of Object.entries(node.componentProperties)) {
+    let value = prop.value;
+    if (prop.type === "INSTANCE_SWAP") {
+      value = (await figma.getNodeByIdAsync(String(value)))?.name || value;
+    }
+    properties[key.split("#")[0]] = value;
+  }
+  return { name: target.name, file: entry.file, properties };
+}
+
+// An image fill on a container that stays a container (e.g. a photo behind text).
+async function addImageFill(node: SceneNode, hash: string, assets: AssetMap, sync: SyncContext) {
+  try {
+    const bytes = await figma.getImageByHash(hash)!.getBytesAsync();
+    const key = `${sanitizeIdentifier(node.name)}-fill-${hash.slice(0, 8)}`;
+    assets[key] = {
+      name: node.name,
+      type: "image",
+      width: Math.round(node.width),
+      height: Math.round(node.height),
+      svg: "",
+      png: bytes,
+    };
+    return key;
+  } catch (_) {
+    sync.warnings.push(`Image fill not exported: ${node.name}`);
+    return undefined;
+  }
+}
+
 // Recursively traverse scene nodes
 async function processNode(
   node: SceneNode,
   assets: AssetMap,
-  options: { includeHidden?: boolean; maxSvgCount?: number },
+  options: ProcessOptions,
   isRoot: boolean = true
 ): Promise<ExtractedNode | null> {
   if (!options.includeHidden && !node.visible) {
     return null;
   }
 
-  const cleanName = sanitizeIdentifier(node.name, "kebab");
+  const cleanName = sanitizeIdentifier(node.name);
   const extracted: ExtractedNode = {
     id: node.id,
     name: node.name,
@@ -643,26 +768,20 @@ async function processNode(
     styles: {},
   };
 
-  // Extract absolute positioning coordinates relative to parent
-  const isAbsolute = (node as any).layoutPositioning === "ABSOLUTE";
-  if (isAbsolute && node.parent && "width" in node.parent && "height" in node.parent) {
-    const parentW = (node.parent as any).width || 0;
-    const parentH = (node.parent as any).height || 0;
-    const top = Math.round(node.y);
-    const left = Math.round(node.x);
-    const right = Math.round(parentW - (node.x + node.width));
-    const bottom = Math.round(parentH - (node.y + node.height));
-
-    extracted.absolutePosition = {
-      top,
-      left,
-      right: right >= 0 ? right : undefined,
-      bottom: bottom >= 0 ? bottom : undefined,
-    };
+  // Position is only implied by auto layout; everywhere else it has to be written down.
+  const parent = node.parent as any;
+  if (
+    !isRoot &&
+    parent &&
+    "width" in parent &&
+    ((node as any).layoutPositioning === "ABSOLUTE" ||
+      (parent.layoutMode !== "HORIZONTAL" && parent.layoutMode !== "VERTICAL"))
+  ) {
+    extracted.absolutePosition = relativePosition(node, parent);
   }
 
   const isImg = hasImageFillDeep(node);
-  const isAsset = isIconOrAsset(node, isRoot);
+  const isAsset = !(options.sync && isRoot) && isIconOrAsset(node, isRoot);
 
   // Check if this node is an icon/vector/image asset container
   if (isAsset && Object.keys(assets).length < (options.maxSvgCount || 80)) {
@@ -716,14 +835,28 @@ async function processNode(
       }
     }
 
+    let png: Uint8Array | undefined;
+    if (options.sync && finalType === "image") {
+      png = (await exportPng(node, 2)) || undefined;
+      // Never ship the grey placeholder as if it were the real image.
+      if (!png) {
+        options.sync.warnings.push(`Image not exported: ${node.name}`);
+        svgCode = null;
+      }
+    } else if (options.sync && !svgCode) {
+      options.sync.warnings.push(`Icon not exported: ${node.name}`);
+    }
+
     if (svgCode) {
       assets[assetKey] = {
+        id: node.id,
         name: node.name,
         type: finalType,
         width: Math.round(node.width),
         height: Math.round(node.height),
         svg: svgCode,
         dataUri,
+        png,
       };
       extracted.assetKey = assetKey;
       if (finalType === "image") {
@@ -747,6 +880,9 @@ async function processNode(
         extracted.styles.gradient = gradientToCss(fill);
         break;
       } else if (fill.type === "IMAGE") {
+        if (options.sync && fill.imageHash) {
+          extracted.assetKey = await addImageFill(node, fill.imageHash, assets, options.sync);
+        }
         extracted.styles.backgroundColor = "[Image fill]";
         break;
       }
@@ -952,84 +1088,87 @@ async function processNode(
     }
   }
 
+  if (options.sync && node.type === "INSTANCE" && !isRoot) {
+    extracted.component = await componentRef(node, options.sync);
+    if (extracted.component) extracted.children = instanceContent(extracted.children || []);
+  }
+
   return extracted;
+}
+
+// assetRef turns an asset key into the fields that point at it.
+function specTree(node: ExtractedNode, assetRef: (key: string) => object): any {
+  const item: any = {
+    layer: node.name,
+    type: node.type,
+    size: `${node.width}x${node.height}`,
+  };
+
+  if (node.component) {
+    item.component = node.component;
+  }
+  if (node.assetKey) {
+    Object.assign(item, assetRef(node.assetKey));
+  }
+  if (node.absolutePosition) {
+    item.absolutePosition = node.absolutePosition;
+  }
+  // A collapsed icon or image has nothing else to describe.
+  if (node.assetKey && !node.children) {
+    return item;
+  }
+
+  if (node.layout && node.layout.mode !== "NONE") {
+    item.layout = {
+      direction: node.layout.mode === "ROW" ? "row" : "column",
+      gap: `${node.layout.gap}px`,
+      padding: `${node.layout.padding.top}px ${node.layout.padding.right}px ${node.layout.padding.bottom}px ${node.layout.padding.left}px`,
+      wrap: node.layout.wrap || undefined,
+      justifyContent: node.layout.justifyContent,
+      alignItems: node.layout.alignItems,
+      sizing: `H:${node.layout.horizontalSizing} V:${node.layout.verticalSizing}`,
+    };
+  }
+
+  if (Object.keys(node.styles).length > 0) {
+    item.styles = node.styles;
+  }
+
+  if (node.typography) {
+    item.typography = {
+      text: node.typography.characters,
+      textAlign: node.typography.textAlign,
+      segments: node.typography.segments.map((s) => ({
+        font: `${s.fontFamily} ${s.fontWeight} ${s.fontSize}px`,
+        lineHeight: s.lineHeight || "normal",
+        letterSpacing: s.letterSpacing,
+        color: s.color || "inherit",
+        text: s.text.length > 50 ? s.text.slice(0, 47) + "..." : s.text,
+      })),
+    };
+  }
+
+  if (node.children && node.children.length > 0) {
+    item.children = node.children.map((c) => specTree(c, assetRef));
+  }
+
+  return item;
 }
 
 // Generate AI Prompt & Hierarchical Spec
 function generateAiSpec(root: ExtractedNode, assets: AssetMap): string {
-  function pruneNodeForAi(node: ExtractedNode, depth = 0): any {
-    const indent = "  ".repeat(depth);
-    const item: any = {
-      layer: node.name,
-      type: node.type,
-      size: `${node.width}x${node.height}`,
-    };
-
-    if (node.assetKey) {
-      const asset = assets[node.assetKey];
-      if (asset && asset.type === "image") {
-        item.imageAssetKey = node.assetKey;
-      } else {
-        item.iconAssetKey = node.assetKey;
-      }
-      if (node.absolutePosition) {
-        item.absolutePosition = node.absolutePosition;
-      }
-      return item;
-    }
-
-    if (node.absolutePosition) {
-      item.absolutePosition = node.absolutePosition;
-    }
-
-    if (node.layout && node.layout.mode !== "NONE") {
-      item.layout = {
-        direction: node.layout.mode === "ROW" ? "row" : "column",
-        gap: `${node.layout.gap}px`,
-        padding: `${node.layout.padding.top}px ${node.layout.padding.right}px ${node.layout.padding.bottom}px ${node.layout.padding.left}px`,
-        justifyContent: node.layout.justifyContent,
-        alignItems: node.layout.alignItems,
-        sizing: `H:${node.layout.horizontalSizing} V:${node.layout.verticalSizing}`,
-      };
-    }
-
-    if (Object.keys(node.styles).length > 0) {
-      item.styles = node.styles;
-    }
-
-    if (node.typography) {
-      item.typography = {
-        text: node.typography.characters,
-        textAlign: node.typography.textAlign,
-        segments: node.typography.segments.map((s) => ({
-          font: `${s.fontFamily} ${s.fontWeight} ${s.fontSize}px`,
-          lineHeight: s.lineHeight || "normal",
-          color: s.color || "inherit",
-          text: s.text.length > 50 ? s.text.slice(0, 47) + "..." : s.text,
-        })),
-      };
-    }
-
-    if (node.children && node.children.length > 0) {
-      item.children = node.children.map((c) => pruneNodeForAi(c, depth + 1));
-    }
-
-    return item;
-  }
-
-  const aiTree = pruneNodeForAi(root);
+  const aiTree = specTree(root, (key) =>
+    assets[key] && assets[key].type === "image" ? { imageAssetKey: key } : { iconAssetKey: key }
+  );
 
   const assetList: { [key: string]: any } = {};
   for (const [key, val] of Object.entries(assets)) {
     if (val.type === "image") {
-      const isCircle = Math.abs(val.width - val.height) <= 4 && val.width <= 96;
-      const radiusStyle = isCircle ? `, borderRadius: ${Math.round(val.width / 2)}` : "";
       assetList[key] = {
         type: "image",
         name: val.name,
         width: val.width,
         height: val.height,
-        renderAs: `<Image source={{ uri: "https://images.unsplash.com/photo-placeholder" }} style={{ width: ${val.width}, height: ${val.height}${radiusStyle} }} />`,
         assetPath: `assets/${key}.png`,
       };
     } else {
@@ -1041,7 +1180,8 @@ function generateAiSpec(root: ExtractedNode, assets: AssetMap): string {
   const aiPrompt = `### FIGMA DESIGN SPECIFICATION (PIXEL-PERFECT IMPLEMENTATION)
 Use this exact hierarchical spec and assets to build the component/screen.
 DO NOT guess spacing, font sizes, or colors. Use the exact values below.
-For all icons, render the provided clean SVG code directly. For image assets, use the suggested component or local asset path.
+DESIGN SYSTEM PRIORITY: If the codebase has synced design tokens or component JSON files (e.g. components/*.json, tokens/*.json), prioritize reusing those existing components, color tokens, and typography styles instead of hardcoding raw values.
+For all icons, render the provided clean SVG code directly. For image assets, use the real image file at the listed asset path (export it from the plugin); never substitute a stock or placeholder photo.
 
 ---
 #### 1. SCREEN HIERARCHY & STYLES (JSON Tree)
@@ -1061,291 +1201,384 @@ ${
   return aiPrompt;
 }
 
-// Generate Clean CSS Stylesheet
-function generateCss(root: ExtractedNode): string {
-  const cssRules: string[] = [];
-  const usedClasses = new Set<string>();
-
-  function getUniqueClass(name: string): string {
-    let base = sanitizeIdentifier(name, "kebab");
-    let candidate = base;
-    let counter = 2;
-    while (usedClasses.has(candidate)) {
-      candidate = `${base}-${counter}`;
-      counter++;
-    }
-    usedClasses.add(candidate);
-    return candidate;
-  }
-
-  function traverse(node: ExtractedNode, path: string[] = []) {
-    const currentPath = [...path, node.name];
-    const className = getUniqueClass(node.name);
-
-    const rules: string[] = [];
-
-    // Layout
-    if (node.layout) {
-      if (node.layout.mode !== "NONE") {
-        rules.push("  display: flex;");
-        rules.push(
-          `  flex-direction: ${
-            node.layout.mode === "ROW" ? "row" : "column"
-          };`
-        );
-        if (node.layout.gap > 0) {
-          rules.push(`  gap: ${node.layout.gap}px;`);
-        }
-        const p = node.layout.padding;
-        if (p.top > 0 || p.right > 0 || p.bottom > 0 || p.left > 0) {
-          rules.push(
-            `  padding: ${p.top}px ${p.right}px ${p.bottom}px ${p.left}px;`
-          );
-        }
-        if (node.layout.justifyContent !== "flex-start") {
-          rules.push(`  justify-content: ${node.layout.justifyContent};`);
-        }
-        if (node.layout.alignItems !== "flex-start") {
-          rules.push(`  align-items: ${node.layout.alignItems};`);
-        }
-        if (node.layout.wrap) {
-          rules.push("  flex-wrap: wrap;");
-        }
-      }
-
-      if (node.layout?.isAbsolute || node.absolutePosition) {
-        rules.push("  position: absolute;");
-        if (node.absolutePosition) {
-          if (typeof node.absolutePosition.top === "number") {
-            rules.push(`  top: ${node.absolutePosition.top}px;`);
-          }
-          if (
-            typeof node.absolutePosition.right === "number" &&
-            typeof node.absolutePosition.left === "number" &&
-            node.absolutePosition.right < node.absolutePosition.left
-          ) {
-            rules.push(`  right: ${node.absolutePosition.right}px;`);
-          } else if (typeof node.absolutePosition.left === "number") {
-            rules.push(`  left: ${node.absolutePosition.left}px;`);
-          }
-          if (
-            typeof node.absolutePosition.bottom === "number" &&
-            typeof node.absolutePosition.top === "number" &&
-            node.absolutePosition.bottom < node.absolutePosition.top
-          ) {
-            rules.push(`  bottom: ${node.absolutePosition.bottom}px;`);
-          }
-        }
-      }
-    }
-
-    // Dimensions
-    if (node.layout?.horizontalSizing === "FILL") {
-      rules.push("  width: 100%;");
-    } else if (node.layout?.horizontalSizing === "FIXED" || !node.layout) {
-      rules.push(`  width: ${node.width}px;`);
-    }
-
-    if (node.layout?.verticalSizing === "FILL") {
-      rules.push("  height: 100%;");
-    } else if (
-      (node.layout?.verticalSizing === "FIXED" || !node.layout) &&
-      node.type !== "TEXT"
-    ) {
-      rules.push(`  height: ${node.height}px;`);
-    }
-
-    // Styles
-    if (node.styles.backgroundColor && !node.styles.backgroundColor.startsWith("[")) {
-      rules.push(`  background-color: ${node.styles.backgroundColor};`);
-    }
-    if (node.styles.gradient) {
-      rules.push(`  background: ${node.styles.gradient};`);
-    }
-    if (node.styles.borderRadius) {
-      rules.push(
-        `  border-radius: ${
-          typeof node.styles.borderRadius === "number"
-            ? `${node.styles.borderRadius}px`
-            : node.styles.borderRadius
-        };`
-      );
-    }
-    if (node.styles.border) {
-      rules.push(`  border: ${node.styles.border};`);
-    }
-    if (node.styles.boxShadow) {
-      rules.push(`  box-shadow: ${node.styles.boxShadow};`);
-    }
-    if (node.styles.opacity !== undefined) {
-      rules.push(`  opacity: ${node.styles.opacity};`);
-    }
-    if (node.styles.overflow) {
-      rules.push(`  overflow: ${node.styles.overflow};`);
-    }
-
-    // Typography
-    if (node.typography && node.typography.segments.length > 0) {
-      const seg = node.typography.segments[0];
-      rules.push(`  font-family: '${seg.fontFamily}', sans-serif;`);
-      rules.push(`  font-size: ${seg.fontSize}px;`);
-      rules.push(`  font-weight: ${seg.fontWeight};`);
-      if (seg.lineHeight) {
-        rules.push(`  line-height: ${seg.lineHeight};`);
-      }
-      if (seg.letterSpacing) {
-        rules.push(`  letter-spacing: ${seg.letterSpacing};`);
-      }
-      if (seg.color) {
-        rules.push(`  color: ${seg.color};`);
-      }
-      if (node.typography.textAlign && node.typography.textAlign !== "left") {
-        rules.push(`  text-align: ${node.typography.textAlign};`);
-      }
-    }
-
-    if (rules.length > 0) {
-      cssRules.push(`/* ${currentPath.join(" > ")} */`);
-      cssRules.push(`.${className} {\n${rules.join("\n")}\n}`);
-    }
-
-    if (node.children) {
-      for (const child of node.children) {
-        traverse(child, currentPath);
-      }
-    }
-  }
-
-  traverse(root);
-  return cssRules.join("\n\n");
+// Screen sync: every screen and modal on the chosen pages, plus what they use.
+interface SyncFile {
+  path: string; // relative to the configured base directory
+  name: string;
+  kind: "screen" | "modal" | "shared";
+  content: string | Uint8Array;
+  nodeId?: string;
+  pageId?: string;
+  page?: string;
 }
 
-// Generate React Native StyleSheet
-function generateReactNative(root: ExtractedNode): string {
-  const stylesObj: any = {};
-  const usedKeys = new Set<string>();
+interface TopFrame {
+  node: FrameNode | ComponentNode;
+  page: PageNode;
+  containerId: string; // the section holding it directly, or the page
+}
 
-  function getUniqueKey(name: string): string {
-    let base = sanitizeIdentifier(name, "camel");
-    let candidate = base;
-    let counter = 2;
-    while (usedKeys.has(candidate)) {
-      candidate = `${base}${counter}`;
-      counter++;
+function sortKeys(obj: any): any {
+  if (obj === null || typeof obj !== "object") return obj;
+  if (Array.isArray(obj)) return obj.map(sortKeys);
+  const sorted: any = {};
+  for (const key of Object.keys(obj).sort()) {
+    sorted[key] = sortKeys(obj[key]);
+  }
+  return sorted;
+}
+
+function topFrames(parent: PageNode | SectionNode, page: PageNode): TopFrame[] {
+  const out: TopFrame[] = [];
+  for (const node of parent.children) {
+    if (!node.visible) continue;
+    if (node.type === "SECTION") out.push(...topFrames(node, page));
+    else if (node.type === "FRAME" || node.type === "COMPONENT") out.push({ node, page, containerId: parent.id });
+  }
+  return out;
+}
+
+// Frames that a prototype opens as an overlay, with the layers that open them.
+function overlayLinks(frames: TopFrame[]) {
+  const links: { from: TopFrame; trigger: string; to: string }[] = [];
+  const walk = (node: SceneNode, from: TopFrame) => {
+    if (!node.visible) return;
+    if ("reactions" in node) {
+      for (const reaction of node.reactions) {
+        for (const action of reaction.actions || (reaction.action ? [reaction.action] : [])) {
+          if (action.type === "NODE" && action.navigation === "OVERLAY" && action.destinationId) {
+            links.push({ from, trigger: node.name, to: action.destinationId });
+          }
+        }
+      }
     }
-    usedKeys.add(candidate);
-    return candidate;
+    if ("children" in node) node.children.forEach((child) => walk(child, from));
+  };
+  frames.forEach((frame) => walk(frame.node, frame));
+  return links;
+}
+
+function cleanSpecForGit(extracted: ExtractedNode): any {
+  const result: any = {
+    name: extracted.name,
+    type: extracted.type,
+    width: extracted.width,
+    height: extracted.height,
+  };
+  if (extracted.layout && extracted.layout.mode !== "NONE") {
+    result.layout = {
+      mode: extracted.layout.mode,
+      wrap: extracted.layout.wrap,
+      gap: extracted.layout.gap,
+      padding: extracted.layout.padding,
+      alignItems: extracted.layout.alignItems,
+      justifyContent: extracted.layout.justifyContent,
+      horizontalSizing: extracted.layout.horizontalSizing,
+      verticalSizing: extracted.layout.verticalSizing,
+    };
+  }
+  if (extracted.styles && Object.keys(extracted.styles).length > 0) {
+    result.styles = extracted.styles;
+  }
+  if (extracted.typography) {
+    result.typography = extracted.typography;
+  }
+  if (extracted.absolutePosition) {
+    result.absolutePosition = extracted.absolutePosition;
+  }
+  if (extracted.component) {
+    result.component = extracted.component;
+  }
+  if (extracted.assetKey) {
+    result.assetKey = extracted.assetKey;
+  }
+  if (extracted.children && extracted.children.length > 0) {
+    result.children = extracted.children.map(cleanSpecForGit);
+  }
+  return result;
+}
+
+// Moves extracted assets into shared files and returns how to point at them from "../" * depth.
+function storeAssets(assets: AssetMap, depth: number, files: Map<string, SyncFile>) {
+  const paths: Record<string, string> = {};
+  for (const [key, asset] of Object.entries(assets)) {
+    const content = asset.png || asset.svg;
+    const jpg = asset.png && asset.png[0] === 0xff;
+    const ext = !asset.png ? "svg" : jpg ? "jpg" : asset.png[0] === 0x47 ? "gif" : "png";
+    const path = `assets/${sanitizeIdentifier(asset.name)}-${hashContent(content)}.${ext}`;
+    files.set(path, { path, name: asset.name, kind: "shared", content });
+    paths[key] = "../".repeat(depth) + path;
+  }
+  return (key: string) => ({ asset: paths[key] });
+}
+
+// Adds asset paths to a component tree already cleaned for git.
+function cleanWithAssets(node: ExtractedNode, assetRef: (key: string) => object): any {
+  const result = cleanSpecForGit(node);
+  if (node.assetKey) Object.assign(result, assetRef(node.assetKey));
+  delete result.assetKey;
+  if (node.children) result.children = node.children.map((c) => cleanWithAssets(c, assetRef));
+  return result;
+}
+
+type Progress = (message: string, done?: number, total?: number) => Promise<void>;
+
+async function componentFiles(sync: SyncContext, files: Map<string, SyncFile>, progress: Progress) {
+  let done = 0;
+  // The map grows while we walk it: components can use other components.
+  for (const { node, file } of sync.components.values()) {
+    await progress(`Step 3 of 4: Reading component "${node.name}"`, ++done, sync.components.size);
+    // A component can live on a page that is not loaded yet.
+    let owner: BaseNode | null = node;
+    while (owner && owner.type !== "PAGE") owner = owner.parent;
+    if (owner) await owner.loadAsync();
+    const assets: AssetMap = {};
+    const options = { sync, maxSvgCount: Infinity };
+    const variants = node.type === "COMPONENT_SET" ? node.children : [node];
+    const specs: { name: string; spec: ExtractedNode }[] = [];
+    for (const variant of variants) {
+      if (variant.type !== "COMPONENT") continue;
+      const spec = await processNode(variant, assets, options, true);
+      if (spec) specs.push({ name: variant.name, spec });
+    }
+    const assetRef = storeAssets(assets, 1, files);
+    const data = {
+      name: node.name,
+      description: node.description || "",
+      type: node.type,
+      variants: specs.map((v) => ({ variantName: v.name, spec: cleanWithAssets(v.spec, assetRef) })),
+    };
+    files.set(file, { path: file, name: node.name, kind: "shared", content: JSON.stringify(sortKeys(data), null, 2) });
+  }
+}
+
+async function tokenFiles(): Promise<SyncFile[]> {
+  const files: SyncFile[] = [];
+  const paintStyles = await figma.getLocalPaintStylesAsync();
+  const colorTokens: Record<string, any> = {};
+  for (const style of paintStyles) {
+    if (style.paints && style.paints.length > 0) {
+      const first = style.paints[0];
+      if (first.type === "SOLID") {
+        colorTokens[style.name] = {
+          value: paintToColorString(first),
+          description: style.description || "",
+        };
+      } else if (first.type.startsWith("GRADIENT_")) {
+        colorTokens[style.name] = {
+          value: gradientToCss(first as GradientPaint),
+          description: style.description || "",
+        };
+      }
+    }
+  }
+  if (Object.keys(colorTokens).length > 0) {
+    files.push({
+      kind: "shared",
+      path: "tokens/colors.json",
+      name: "Color Tokens",
+      content: JSON.stringify(sortKeys(colorTokens), null, 2),
+    });
   }
 
-  function traverse(node: ExtractedNode) {
-    const key = getUniqueKey(node.name);
-    const style: any = {};
-
-    if (node.layout) {
-      if (node.layout.mode !== "NONE") {
-        style.flexDirection = node.layout.mode === "ROW" ? "row" : "column";
-        if (node.layout.gap > 0) style.gap = node.layout.gap;
-        const p = node.layout.padding;
-        if (p.top > 0) style.paddingTop = p.top;
-        if (p.right > 0) style.paddingRight = p.right;
-        if (p.bottom > 0) style.paddingBottom = p.bottom;
-        if (p.left > 0) style.paddingLeft = p.left;
-        if (node.layout.justifyContent !== "flex-start") {
-          style.justifyContent = node.layout.justifyContent;
-        }
-        if (node.layout.alignItems !== "flex-start") {
-          style.alignItems = node.layout.alignItems;
-        }
-        if (node.layout.wrap) {
-          style.flexWrap = "wrap";
-        }
-      }
-
-      if (node.layout.horizontalSizing === "FILL") {
-        style.alignSelf = "stretch";
-      } else if (node.layout.horizontalSizing === "FIXED" || !node.layout) {
-        style.width = node.width;
-      }
-
-      if (node.layout.verticalSizing === "FILL") {
-        style.flex = 1;
-      } else if (
-        (node.layout.verticalSizing === "FIXED" || !node.layout) &&
-        node.type !== "TEXT"
-      ) {
-        style.height = node.height;
-      }
-
-      if (node.layout?.isAbsolute || node.absolutePosition) {
-        style.position = "absolute";
-        if (node.absolutePosition) {
-          if (typeof node.absolutePosition.top === "number") {
-            style.top = node.absolutePosition.top;
-          }
-          if (
-            typeof node.absolutePosition.right === "number" &&
-            typeof node.absolutePosition.left === "number" &&
-            node.absolutePosition.right < node.absolutePosition.left
-          ) {
-            style.right = node.absolutePosition.right;
-          } else if (typeof node.absolutePosition.left === "number") {
-            style.left = node.absolutePosition.left;
-          }
-          if (
-            typeof node.absolutePosition.bottom === "number" &&
-            typeof node.absolutePosition.top === "number" &&
-            node.absolutePosition.bottom < node.absolutePosition.top
-          ) {
-            style.bottom = node.absolutePosition.bottom;
-          }
-        }
-      }
-    }
-
-    if (node.styles.backgroundColor && !node.styles.backgroundColor.startsWith("[")) {
-      style.backgroundColor = node.styles.backgroundColor;
-    }
-    if (node.styles.borderRadius) {
-      if (typeof node.styles.borderRadius === "number") {
-        style.borderRadius = node.styles.borderRadius;
-      }
-    }
-    if (node.styles.opacity !== undefined) {
-      style.opacity = node.styles.opacity;
-    }
-
-    if (node.typography && node.typography.segments.length > 0) {
-      const seg = node.typography.segments[0];
-      style.fontFamily = seg.fontFamily;
-      style.fontSize = seg.fontSize;
-      style.fontWeight = String(seg.fontWeight);
-      if (seg.color) style.color = seg.color;
-      if (seg.lineHeight && seg.lineHeight.endsWith("px")) {
-        style.lineHeight = parseInt(seg.lineHeight, 10);
-      }
-      if (node.typography.textAlign && node.typography.textAlign !== "left") {
-        style.textAlign = node.typography.textAlign;
-      }
-    }
-
-    if (Object.keys(style).length > 0) {
-      stylesObj[key] = style;
-    }
-
-    if (node.children) {
-      for (const child of node.children) {
-        traverse(child);
-      }
-    }
+  const textStyles = await figma.getLocalTextStylesAsync();
+  const typographyTokens: Record<string, any> = {};
+  for (const style of textStyles) {
+    typographyTokens[style.name] = {
+      fontFamily: style.fontName.family,
+      fontStyle: style.fontName.style,
+      fontSize: style.fontSize,
+      lineHeight:
+        style.lineHeight.unit === "PIXELS"
+          ? `${style.lineHeight.value}px`
+          : style.lineHeight.unit,
+      letterSpacing:
+        style.letterSpacing.unit === "PIXELS"
+          ? `${style.letterSpacing.value}px`
+          : `${style.letterSpacing.value}%`,
+      description: style.description || "",
+    };
+  }
+  if (Object.keys(typographyTokens).length > 0) {
+    files.push({
+      kind: "shared",
+      path: "tokens/typography.json",
+      name: "Typography Tokens",
+      content: JSON.stringify(sortKeys(typographyTokens), null, 2),
+    });
   }
 
-  traverse(root);
+  return files;
+}
 
-  return `import { StyleSheet } from 'react-native';\n\nexport const styles = StyleSheet.create(${JSON.stringify(
-    stylesObj,
-    null,
-    2
-  )});\n`;
+// Lists a page's sections for the picker, without reading what is inside the screens.
+async function sendContainers(pageId: string) {
+  const page = figma.root.children.find((p) => p.id === pageId);
+  if (!page) return;
+  await page.loadAsync();
+  const frames = topFrames(page, page);
+  const countIn = (id: string) => frames.filter((f) => f.containerId === id).length;
+  const containers: { id: string; name: string; depth: number; count: number }[] = [];
+  const walk = (parent: PageNode | SectionNode, depth: number): number => {
+    let total = 0;
+    const sections = parent.children.filter((n): n is SectionNode => n.type === "SECTION" && n.visible);
+    // Reading order on the canvas, not layer order.
+    for (const section of sections.sort((a, b) => a.y - b.y || a.x - b.x)) {
+      const row = { id: section.id, name: section.name, depth, count: 0 };
+      const at = containers.push(row);
+      row.count = countIn(section.id) + walk(section, depth + 1);
+      if (!row.count) containers.splice(at - 1);
+      total += row.count;
+    }
+    return total;
+  };
+  walk(page, 0);
+  if (countIn(page.id)) {
+    containers.push({ id: page.id, name: "Not in a section", depth: 0, count: countIn(page.id) });
+  }
+  figma.ui.postMessage({ type: "containers-loaded", pageId, containers });
+}
+
+async function scanScreens(options: {
+  pageIds: string[];
+  containerIds: string[];
+  overrides?: Record<string, "screen" | "modal">;
+}) {
+  // The pause lets the message reach the UI before the next heavy, blocking call.
+  const progress: Progress = async (message, done, total) => {
+    figma.ui.postMessage({ type: "git-scanning", message, done, total });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  try {
+    await progress("Step 1 of 4: Opening pages");
+    const overrides = options.overrides || {};
+    const pages = figma.root.children.filter((p) => options.pageIds.includes(p.id));
+    for (const page of pages) await page.loadAsync();
+    await progress("Step 1 of 4: Finding screens and modals");
+    const all: TopFrame[] = [];
+    for (const page of pages) all.push(...topFrames(page, page));
+    const ticked = new Set(options.containerIds);
+    // Only ticked sections are read. Prototype links never cross pages.
+    // shortcut: a modal opened only from an unticked section is found by its name or the Screen/Modal switch.
+    const links = overlayLinks(all.filter((f) => ticked.has(f.containerId)));
+    const overlayTargets = new Set(links.map((l) => l.to));
+    const kindOf = (f: TopFrame): "screen" | "modal" =>
+      overrides[f.node.id] ||
+      (overlayTargets.has(f.node.id) || isModalName(f.node.name) || hasSheet(f.node) ? "modal" : "screen");
+    // A top-level component is only a screen or modal when it is used as one.
+    const frames = all.filter((f) => f.node.type === "FRAME" || kindOf(f) === "modal");
+
+    // Names count every frame on the page, so paths do not depend on which sections are ticked.
+    const pageName = nameResolver(figma.root.children.map((p) => ({ id: p.id, name: p.name })));
+    const names = new Map(
+      pages.map((p) => [p.id, nameResolver(frames.filter((f) => f.page === p).map((f) => ({ id: f.node.id, name: f.node.name })))])
+    );
+    const basePath = (f: TopFrame) =>
+      `${kindOf(f) === "modal" ? "modals" : "screens"}/${pageName(f.page.id, f.page.name)}/${names.get(f.page.id)!(f.node.id, f.node.name)}`;
+
+    const sync: SyncContext = { components: new Map(), warnings: [] };
+    // Canvas reading order within each section; frames a little out of line still count as one row.
+    const row = (f: TopFrame) => Math.round(f.node.y / 200);
+    const targets = frames
+      .filter((f) => ticked.has(f.containerId))
+      .sort((a, b) => a.containerId.localeCompare(b.containerId) || row(a) - row(b) || a.node.x - b.node.x);
+    const read: { nodeId: string; name: string; section: string; kind: string; signature: Set<string>; texts: { text: string; size: number }[] }[] = [];
+    const files = new Map<string, SyncFile>();
+
+    for (let i = 0; i < targets.length; i++) {
+      const frame = targets[i];
+      const { node, page } = frame;
+      await progress(`Step 2 of 4: Reading screen "${node.name}"`, i + 1, targets.length);
+      const kind = kindOf(frame);
+      const base = basePath(frame);
+      const depth = base.split("/").length - 1;
+      const up = "../".repeat(depth);
+
+      const assets: AssetMap = {};
+      const extracted = await processNode(node, assets, { sync, maxSvgCount: Infinity }, true);
+      if (!extracted) continue;
+      const tree = specTree(extracted, storeAssets(assets, depth, files));
+      const texts: { text: string; size: number }[] = [];
+      const collectTexts = (n: ExtractedNode) => {
+        const text = n.typography?.characters.trim();
+        if (text) texts.push({ text, size: n.typography!.segments[0]?.fontSize || 0 });
+        (n.children || []).forEach(collectTexts);
+      };
+      collectTexts(extracted);
+      const section = frame.containerId === page.id ? "" : node.parent!.name;
+      read.push({ nodeId: node.id, name: node.name, section: `${frame.containerId}|${section}`, kind, signature: layoutSignature(extracted), texts });
+      const png = await exportPng(node, 1, 30000);
+      // Stopping here is safer than a sync that would delete the old screenshot.
+      if (!png) throw new Error(`Could not export a screenshot of "${node.name}".`);
+
+      const used = new Map<string, string>();
+      const collect = (n: ExtractedNode) => {
+        if (n.component) used.set(n.component.name, n.component.file);
+        (n.children || []).forEach(collect);
+      };
+      collect(extracted);
+      const modals: string[] = [];
+      for (const link of links) {
+        if (link.from.node !== node) continue;
+        const target = frames.find((f) => f.node.id === link.to);
+        if (target && kindOf(target) === "modal") {
+          modals.push(`- "${link.trigger}" opens [${target.node.name}](${encodeURI(up + basePath(target) + ".md")})`);
+        }
+      }
+      const imageName = `${base.split("/").pop()}.png`;
+      const content = `# ${kind === "modal" ? "Modal" : "Screen"}: ${node.name} (${extracted.width}x${extracted.height})
+
+Build this ${kind} using the project's existing framework and conventions.
+- Use the values in this spec exactly. Don't guess spacing, fonts or colors.
+- Reuse the project's existing components and tokens first (tokens: ${up}tokens/). For each component
+  listed below, read its file and build it only if it doesn't exist.
+- Use the icon and image files at the given \`asset\` paths. No placeholders.
+${kind === "modal" ? "- This is a modal or bottom sheet: build only the panel. The dimmed screen behind it is context.\n" : ""}- Compare your result with [${imageName}](${encodeURI(imageName)}). If they disagree, this spec wins for
+  values; report the difference.
+
+## Components
+${[...used].map(([name, file]) => `- [${name}](${encodeURI(up + file)})`).join("\n") || "None."}
+
+## Modals opened from here
+${modals.join("\n") || "None found."}
+
+## Layout
+\`\`\`json
+${JSON.stringify(tree, null, 2)}
+\`\`\`
+`;
+      const meta = { name: node.name, kind, nodeId: node.id, pageId: page.id, page: page.name };
+      files.set(`${base}.md`, { ...meta, path: `${base}.md`, content });
+      files.set(`${base}.png`, { ...meta, path: `${base}.png`, content: png });
+    }
+
+    // Look-alikes are only compared within one section and one kind.
+    const groups = groupAlike(read.map((f) => ({ key: `${f.section}|${f.kind}`, name: f.name, signature: f.signature })));
+    const described = describeFrames(read.map((f, i) => ({ section: f.section, group: groups[i], texts: f.texts })));
+    const frameInfo = Object.fromEntries(
+      read.map((f, i) => [f.nodeId, { section: f.section.split("|")[1], group: groups[i], ...described[i] }])
+    );
+
+    await componentFiles(sync, files, progress);
+    await progress("Step 3 of 4: Reading color and text styles");
+    for (const file of await tokenFiles()) files.set(file.path, file);
+
+    figma.ui.postMessage({
+      type: "screens-scanned",
+      data: {
+        source: figma.root.name,
+        pageIds: options.pageIds,
+        // Screens that exist but were not read, so their files are not mistaken for removed ones.
+        unscanned: frames.filter((f) => !ticked.has(f.containerId)).map((f) => f.node.id),
+        files: [...files.values()],
+        frames: frameInfo,
+        warnings: sync.warnings,
+      },
+    });
+  } catch (err: any) {
+    console.error("Screen scan error:", err);
+    figma.ui.postMessage({ type: "git-scan-error", message: err?.message || String(err) });
+  }
 }
 
 // Main execution function when selection changes or extract is requested
@@ -1393,8 +1626,6 @@ async function extractCurrentSelection(options: any = {}) {
 
     const root = extractedNodes[0];
     const aiSpec = generateAiSpec(root, assets);
-    const css = generateCss(root);
-    const reactNative = generateReactNative(root);
 
     figma.ui.postMessage({
       type: "extraction-complete",
@@ -1405,8 +1636,6 @@ async function extractCurrentSelection(options: any = {}) {
         height: root.height,
         totalAssets: Object.keys(assets).length,
         aiSpec,
-        css,
-        reactNative,
         assets,
       },
     });

@@ -6,14 +6,10 @@
   "ui": "dist/ui.html",
   "capabilities": [],
   "enableProposedApi": false,
-  "editorType": [
-    "figma",
-    "dev"
-  ],
+  "editorType": ["figma", "dev"],
   "documentAccess": "dynamic-page",
   "networkAccess": {
-    "allowedDomains": [
-      "none"
-    ]
+    "allowedDomains": ["https://api.github.com"],
+    "reasoning": "Sync design components, tokens, and changelogs to GitHub repository"
   }
 }

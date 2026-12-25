@@ -1,5 +1,5 @@
 # FigStyles 🚀
-> **1-Click Deep Design Spec, Styles, and SVG Asset Extractor for Figma & AI Coding Agents**
+> **1-Click Deep Design Spec and SVG Asset Extractor for Figma & AI Coding Agents**
 
 [![Figma Community Plugin](https://img.shields.io/badge/Figma_Community-FigStyles-blue?logo=figma)](https://www.figma.com/community/plugin/1679731265518955958/figstyles-ai-css-extractor)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -23,14 +23,17 @@ When you copy CSS in Figma natively, it only copies the outermost parent node, i
    - Embeds raw `<svg>` code for every icon found in the screen.
    - **Eliminates the 15–20% gap** where AI agents hallucinate spacing or use generic icon libraries.
 
-2. **🎨 Multi-Format Stylesheets**
-   - **Vanilla CSS**: Clean, deduplicated BEM/kebab-case classes with breadcrumb comments showing layer hierarchy (`/* Screen > Header > Avatar */`).
-   - **React Native**: CamelCase `StyleSheet.create({ ... })` ready to drop into React Native or Unistyles.
-
-3. **📦 SVGs & Asset Gallery**
+2. **📦 SVGs & Asset Gallery**
    - Visual preview cards for all vector icons and shapes on the screen.
    - 1-click **"Copy SVG"** for individual icons.
    - **"Copy All SVGs (JSON)"** to export all screen icons as a structured dictionary.
+
+3. **🐙 Git Sync (all screens at once)**
+   - Open a page, tick its Sections and click **Scan screens**: each frame in them becomes a spec with a screenshot.
+   - Modals (prototype overlays, or names starting `Modal/`, `Sheet/`, `Drawer/`) get their own specs.
+   - Components used by those screens, color and text styles, icons and images are pushed alongside.
+   - **Download ZIP** needs no account: nothing leaves your computer.
+   - Optionally connect GitHub to review added, changed and deleted screens and create one pull request.
 
 ---
 

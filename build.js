@@ -13,8 +13,10 @@ function copyUI() {
   const uiSrc = path.resolve(__dirname, 'src/ui.html');
   const uiDist = path.resolve(__dirname, 'dist/ui.html');
   if (fs.existsSync(uiSrc)) {
-    fs.copyFileSync(uiSrc, uiDist);
-    console.log('[build] Copied src/ui.html -> dist/ui.html');
+    const plan = fs.readFileSync(path.resolve(__dirname, 'src/plan.js'), 'utf8');
+    const html = fs.readFileSync(uiSrc, 'utf8').replace('/*__PLAN__*/', () => plan);
+    fs.writeFileSync(uiDist, html);
+    console.log('[build] Built dist/ui.html');
   }
 }
 
@@ -34,9 +36,9 @@ async function run() {
 
   if (isWatch) {
     console.log('[build] Watching for changes...');
-    fs.watch(path.resolve(__dirname, 'src/ui.html'), () => {
-      copyUI();
-    });
+    for (const file of ['src/ui.html', 'src/plan.js']) {
+      fs.watch(path.resolve(__dirname, file), copyUI);
+    }
     await ctx.watch();
   } else {
     await ctx.rebuild();
