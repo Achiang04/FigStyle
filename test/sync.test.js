@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const esbuild = require('esbuild');
-const { planSync, buildIndex, buildZip, gitBlobSha } = require('../src/plan.js');
+const { planSync, buildIndex, rootFiles, buildZip, gitBlobSha } = require('../src/plan.js');
 
 const out = esbuild.buildSync({ entryPoints: ['src/sync.ts'], bundle: true, write: false, format: 'cjs' });
 const mod = { exports: {} };
@@ -93,12 +93,15 @@ test('a dimmed frame with a bottom panel is a sheet, a dark screen is not', () =
   const screen = (...children) => ({ ...box(0, 0, 390, 844), fills: solid(1), children });
   const dim = { ...box(0, 0, 390, 844), fills: solid(0.6) };
   const sheet = box(0, 544, 390, 300);
-  assert.ok(mod.exports.hasSheet(screen(dim, sheet)));
-  assert.ok(mod.exports.hasSheet(screen({ ...dim, children: [sheet] })));
-  assert.ok(mod.exports.hasSheet(screen(dim, box(20, 300, 350, 240))), 'centred dialog');
-  assert.ok(!mod.exports.hasSheet(screen({ ...dim, fills: solid(1) }, sheet)), 'opaque background');
-  assert.ok(!mod.exports.hasSheet(screen(sheet, dim)), 'panel under the dim layer');
-  assert.ok(!mod.exports.hasSheet(screen(dim)), 'no panel');
+  assert.ok(mod.exports.findSheet(screen(dim, sheet)));
+  assert.ok(mod.exports.findSheet(screen({ ...dim, children: [sheet] })));
+  assert.ok(mod.exports.findSheet(screen(dim, box(20, 300, 350, 240))), 'centred dialog');
+  assert.ok(!mod.exports.findSheet(screen({ ...dim, fills: solid(1) }, sheet)), 'opaque background');
+  assert.ok(!mod.exports.findSheet(screen(sheet, dim)), 'panel under the dim layer');
+  assert.ok(!mod.exports.findSheet(screen(dim)), 'no panel');
+  // A "Shader" component: the instance has no fill, the rectangle inside it does.
+  const shader = { ...box(0, 0, 390, 844), children: [{ ...box(0, 0, 390, 844), fills: solid(0.7) }] };
+  assert.strictEqual(mod.exports.findSheet(screen(shader, sheet)), sheet);
 });
 
 test('frames group by layout, not by text or repeated rows', () => {
@@ -126,4 +129,49 @@ test('frames group by layout, not by text or repeated rows', () => {
     { section: 's', group: 0, texts: [t('Enter your NPI', 24), t('Help'), t('error')] },
   ]);
   assert.deepStrictEqual(first, { title: 'Enter your NPI', hint: 'empty' });
+});
+
+test('flows include every action, not only overlays, and skip hidden layers', () => {
+  const tap = (name, action) => ({ name, reactions: [{ trigger: { type: 'ON_CLICK' }, actions: [action] }] });
+  const flows = mod.exports.collectFlows({ name: 'Home', children: [
+    tap('Row', { type: 'NODE', navigation: 'NAVIGATE', destinationId: '2' }),
+    tap('Row', { type: 'NODE', navigation: 'NAVIGATE', destinationId: '2' }),
+    tap('X', { type: 'CLOSE' }),
+    { ...tap('Hidden', { type: 'BACK' }), visible: false },
+  ] });
+  assert.deepStrictEqual(flows.map((f) => [f.layer, f.action, f.to]), [['Row', 'navigate', '2'], ['X', 'close', undefined]]);
+});
+
+test('empty exports, UI around a picture, and instance overrides', () => {
+  const png = (w, h) => new Uint8Array([0x89, 80, 78, 71, 0, 0, 0, 0, 0, 0, 0, 0, 73, 72, 68, 82, 0, 0, 0, w, 0, 0, 0, h]);
+  assert.ok(mod.exports.isEmptyExport(png(1, 1)) && !mod.exports.isEmptyExport(png(48, 1)));
+  assert.ok(mod.exports.isEmptyExport('<svg></svg>') && !mod.exports.isEmptyExport('<svg><path d="M0"/></svg>'));
+
+  const image = (width, height) => ({ width, height, fills: [{ type: 'IMAGE' }] });
+  const bar = { width: 393, height: 46, children: [image(32, 32)] };
+  assert.ok(mod.exports.isUiAroundPicture(bar), 'nav bar with an avatar');
+  assert.ok(!mod.exports.isUiAroundPicture({ width: 393, height: 294, children: [image(393, 294)] }), 'photo');
+  assert.ok(!mod.exports.isUiAroundPicture(image(32, 32)), 'avatar');
+
+  const layer = (id) => ({ id, styles: { backgroundColor: '#F00' }, layout: { mode: 'ROW' } });
+  const kept = mod.exports.instanceContent([layer('a'), layer('b')], new Map([['b', ['fills']]]));
+  assert.deepStrictEqual(kept.map((n) => [n.id, n.styles.backgroundColor, n.layout]), [['b', '#F00', undefined]]);
+});
+
+test('root files cover earlier syncs and do not change on an identical re-sync', () => {
+  const spec = (id, extra) => ({ path: `screens/a/${id}.md`, kind: 'screen', name: 'Home', nodeId: id, page: 'a', pageId: 'a',
+    notes: { group: '1', title: 'Home', hint: id, section: 'S', components: ['components/Card.json'], warnings: [], flows: [], ...extra } });
+  const components = { 'components/Card.json': { name: 'Card', variants: [], properties: [], uses: [], warnings: ['Empty export'] } };
+  const sync = (old, produced, unscanned = []) => planSync({ old, source: 'App', syncedPageIds: ['a'], produced, components,
+    skipped: new Set(), unscanned: new Set(unscanned), keep: new Set(), overrides: {} }).manifest;
+  const produced = [spec('1', { flows: [{ layer: 'Row', trigger: 'on click', action: 'navigate', to: '2' }] }), spec('2')];
+  const first = sync({ files: {} }, produced);
+  const files = rootFiles(first);
+  assert.deepStrictEqual(rootFiles(sync(JSON.parse(files.at(-1).content), produced)), files);
+  const text = Object.fromEntries(files.map((f) => [f.path, f.content]));
+  assert.ok(text['index.md'].includes('(2 states)') && text['index.md'].includes('Home — Home · 2'));
+  assert.ok(text['flows.md'].includes('navigate → [Home — Home · 2](screens/a/2.md)'));
+  assert.ok(text['components.md'].includes('screens/a/1.md') && text['warnings.md'].includes('Empty export'));
+  // Syncing only screen 2 keeps what was recorded for screen 1.
+  assert.ok(rootFiles(sync(first, [spec('2')], ['1'])).find((f) => f.path === 'flows.md').content.includes('navigate'));
 });

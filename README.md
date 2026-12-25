@@ -32,6 +32,8 @@ When you copy CSS in Figma natively, it only copies the outermost parent node, i
    - Open a page, tick its Sections and click **Scan screens**: each frame in them becomes a spec with a screenshot.
    - Modals (prototype overlays, or names starting `Modal/`, `Sheet/`, `Drawer/`) get their own specs.
    - Components used by those screens, color and text styles, icons and images are pushed alongside.
+   - Tell your agent **"Follow BUILD.md"**: it is written with `index.md` (screens grouped with their states),
+     `components.md`, `flows.md` (prototype interactions) and `warnings.md` (export problems).
    - **Download ZIP** needs no account: nothing leaves your computer.
    - Optionally connect GitHub to review added, changed and deleted screens and create one pull request.
 

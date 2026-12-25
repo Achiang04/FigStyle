@@ -843,13 +843,11 @@
     body.on-git .meta-bar,
     body.on-git #btnRefresh { display: none; }
 
-    /* One scroll area: cards keep their height instead of squeezing into each other */
     .git-container > * { flex-shrink: 0; }
     .git-container [hidden] { display: none; }
     .git-container.local .badge-git,
     .git-container:not(.has-review) .staging-header { display: none; }
 
-    #btnSyncAll { position: sticky; bottom: 0; } /* stays reachable under a long section list */
     #gitPageList summary { cursor: pointer; padding: 4px; }
     #gitPageList summary small { color: #38bdf8; }
     #gitPageList label input { flex-shrink: 0; }
@@ -859,15 +857,32 @@
 
     .git-file-name small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); font-size: 10px; }
     .git-alike { font-size: 10.5px; color: #38bdf8; padding: 2px 2px 0 8px; }
-    .git-file-item.in-group { margin-left: 12px; }
+    .git-file-item.in-group { margin-left: 12px; border-left: 3px solid #38bdf8; }
 
-    #gitCommitBox {
-      position: sticky;
-      bottom: 0;
-      max-height: 65%;
-      overflow-y: auto;
-      box-shadow: 0 -8px 12px var(--bg-primary);
-    }
+    /* Three views: choose -> review -> done. The long list scrolls, its action stays put. */
+    .git-container { overflow: hidden; }
+    .git-container:has(#gitSettingsCard:not([style*="display: none"])) { overflow-y: auto; }
+    .git-container:has(#gitSettingsCard:not([style*="display: none"])) > :not(.git-header-bar, #gitSettingsCard),
+    .git-container[data-step="select"] > :is(#gitStagingCard, #gitCommitBox, #gitDone),
+    .git-container[data-step="review"] > :is(#gitSyncCard, #gitDone),
+    .git-container[data-step="done"] > :is(#gitSyncCard, #gitStagingCard, #gitCommitBox) { display: none; }
+
+    .git-container > :is(#gitSyncCard, #gitStagingCard):not([hidden]) { flex: 1 1 0; min-height: 0; }
+    #gitPageList, #gitFileList { flex: 1; min-height: 0; overflow-y: auto; }
+    #gitFileList > * { flex-shrink: 0; }
+    .review-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+    #gitProgressLog { max-height: 72px; overflow-y: auto; white-space: pre-wrap; }
+    .git-actions { display: flex; gap: 8px; }
+    .git-actions button { flex: 1; justify-content: center; padding: 9px; }
+    button:disabled { opacity: 0.45; cursor: default; }
+
+    #gitDone { align-items: center; text-align: center; padding: 28px 16px; gap: 10px; }
+    #gitDone .done-mark { font-size: 34px; }
+    #gitResultTitleText { font-size: 15px; font-weight: 600; }
+    #gitDone p { color: var(--text-secondary); font-size: 11.5px; }
+    #gitResultLink { text-decoration: none; justify-content: center; align-self: stretch; padding: 9px; }
+    #gitDone button { align-self: stretch; justify-content: center; padding: 8px; }
   </style>
 </head>
 <body>
@@ -936,7 +951,7 @@
 
     <!-- Tab 3: Git Sync -->
     <div class="tab-pane" id="tab-git">
-      <div class="git-container">
+      <div class="git-container" data-step="select">
         <!-- Status & Settings toggle header -->
         <div class="git-header-bar">
           <div class="git-status-pill">
@@ -995,7 +1010,6 @@
         <div class="git-card" id="gitSyncCard">
           <div class="git-card-title">
             <span>🔍 Pages and sections</span>
-            <span id="gitScanCount" style="font-size: 10.5px; color: #38bdf8; font-weight: 600;"></span>
           </div>
           <div id="gitPageList" style="font-size: 11px;"></div>
           <button class="btn-git-primary" id="btnSyncAll" style="justify-content: center;">
@@ -1005,10 +1019,14 @@
 
         <!-- Staging & Diff Area -->
         <div class="git-card" id="gitStagingCard" hidden>
+          <div class="review-top">
+            <button class="btn-git-secondary" id="btnBack">← Sections</button>
+            <span id="gitScanCount" style="font-size: 10.5px; color: #38bdf8; font-weight: 600;"></span>
+          </div>
           <div class="staging-header">
             <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
               <input type="checkbox" id="gitSelectAll" checked />
-              <span style="font-weight: 600; color: var(--text-primary);">Review</span>
+              <span style="font-weight: 600; color: var(--text-primary);">Select all</span>
             </label>
             <div id="stagingDiffStats" style="display: flex; gap: 6px;">
               <span class="badge-git added" id="badgeAddedCount">0 Added</span>
@@ -1041,22 +1059,19 @@
           <!-- Progress Log -->
           <div class="git-progress-log" id="gitProgressLog"></div>
 
-          <!-- Result Banner -->
-          <div class="git-result-banner" id="gitResultBanner">
-            <div class="git-result-title">
-              <span>🎉</span> <span id="gitResultTitleText">Successfully Committed!</span>
-            </div>
-            <div id="gitResultLinkContainer">
-              <a href="#" target="_blank" class="git-link" id="gitResultLink">View Commit on GitHub ↗</a>
-            </div>
-            <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">Changelog generated:</div>
-            <div class="changelog-box" id="gitChangelogPreview"></div>
+          <div class="git-actions">
+            <button class="btn-git-secondary" id="btnDownloadZip">⬇ Download ZIP</button>
+            <button class="btn-git-primary" id="btnCommitChanges">🚀 Create pull request</button>
           </div>
+        </div>
 
-          <button class="btn-git-primary" id="btnCommitChanges" style="width: 100%; justify-content: center; padding: 9px;">
-            <span>🚀</span> Create pull request
-          </button>
-          <button class="btn-git-secondary" id="btnDownloadZip" style="width: 100%; padding: 8px;">⬇ Download ZIP</button>
+        <div class="git-card" id="gitDone" role="status">
+          <div class="done-mark">🎉</div>
+          <div id="gitResultTitleText"></div>
+          <p id="gitResultSummary"></p>
+          <a href="#" target="_blank" class="btn-git-primary" id="gitResultLink">Open on GitHub ↗</a>
+          <p>Merge it before the next sync.</p>
+          <button class="btn-git-secondary" id="btnSyncMore">Sync more screens</button>
         </div>
       </div>
     </div>
@@ -1128,6 +1143,10 @@
     const gitPageList = document.getElementById('gitPageList');
     const btnSyncAll = document.getElementById('btnSyncAll');
     const btnDownloadZip = document.getElementById('btnDownloadZip');
+    const btnBack = document.getElementById('btnBack');
+    const setStep = (step) => (document.querySelector('.git-container').dataset.step = step);
+    btnBack.addEventListener('click', () => setStep('select'));
+    document.getElementById('btnSyncMore').addEventListener('click', () => setStep('select'));
     const badgeDeletedCount = document.getElementById('badgeDeletedCount');
 
     const gitSelectAll = document.getElementById('gitSelectAll');
@@ -1138,10 +1157,8 @@
 
     const gitCommitMsg = document.getElementById('gitCommitMsg');
     const gitProgressLog = document.getElementById('gitProgressLog');
-    const gitResultBanner = document.getElementById('gitResultBanner');
     const gitResultTitleText = document.getElementById('gitResultTitleText');
     const gitResultLink = document.getElementById('gitResultLink');
-    const gitChangelogPreview = document.getElementById('gitChangelogPreview');
     const btnCommitChanges = document.getElementById('btnCommitChanges');
 
     const gitPreviewModal = document.getElementById('gitPreviewModal');
@@ -1657,7 +1674,8 @@
         parent.postMessage({ pluginMessage: { type: 'save-git-settings', options: gitSettings } }, '*');
         updateStatusPill(false);
         showConnFeedback('GitHub disconnected and the token removed.', 'success');
-        clearReview('Click "Scan screens" again.');
+        clearReview('Scan again.');
+        setStep('select');
         return;
       }
       if (!token) {
@@ -1686,7 +1704,8 @@
         }, '*');
 
         // A review built against other settings must not be pushed.
-        clearReview('Settings changed. Click "Scan screens" again.');
+        clearReview('Settings changed. Scan again.');
+        setStep('select');
 
         setTimeout(() => {
           gitSettingsCard.style.display = 'none';
@@ -1786,6 +1805,7 @@
     function clearReview(message) {
       scan = null;
       review = null;
+      setStep('review');
       btnDownloadZip.disabled = true;
       document.getElementById('gitStagingCard').hidden = false;
       document.querySelector('.git-container').classList.remove('has-review');
@@ -1829,6 +1849,7 @@
       }
       document.getElementById('gitProgress').hidden = !busy;
       gitFileList.hidden = busy;
+      btnBack.disabled = busy;
       // Changing settings or pages mid-scan would not apply to it.
       btnSaveGitSettings.disabled = busy;
       gitPageList.querySelectorAll('input').forEach((box) => (box.disabled = busy));
@@ -1886,11 +1907,9 @@
 
       setBusy(true);
       document.getElementById('gitCommitBox').hidden = true;
-      gitResultBanner.classList.remove('active');
       gitProgressLog.classList.remove('active');
       clearReview('Scanning...');
       showProgress('Step 1 of 4: Reading your repository');
-      document.getElementById('gitStagingCard').scrollIntoView({ behavior: 'smooth' });
       overrides = {};
       skipped = null;
       keep = new Set();
@@ -1930,16 +1949,13 @@
       const produced = scan.files.filter((f) => f.kind !== 'shared');
       const planFor = (kept) => planSync({
         old: base.manifest, source: scan.source, syncedPageIds: scan.pageIds,
-        produced, skipped, unscanned: new Set(scan.unscanned), keep: kept, overrides
+        produced, components: scan.components, skipped, unscanned: new Set(scan.unscanned), keep: kept, overrides
       });
       const plan = planFor(keep);
       const exists = (path) => base.remote[prefix + path] !== undefined;
 
       const writes = scan.files.filter((f) => f.kind === 'shared' || !skipped.has(f.nodeId));
-      const generated = [
-        { path: 'index.md', content: buildIndex(plan.manifest) },
-        { path: '.figstyle.json', content: JSON.stringify(plan.manifest, null, 2) }
-      ];
+      const generated = rootFiles(plan.manifest);
       for (const file of generated) file.sha = gitBlobSha(file.content);
 
       const statusOf = (file) =>
@@ -2151,13 +2167,10 @@
       const files = scan.files.filter((f) => f.kind === 'shared' || !skipped.has(f.nodeId));
       const { manifest } = planSync({
         old: { files: {} }, source: scan.source, syncedPageIds: scan.pageIds,
-        produced: scan.files.filter((f) => f.kind !== 'shared'), skipped, unscanned: new Set(), keep: new Set(), overrides
+        produced: scan.files.filter((f) => f.kind !== 'shared'), components: scan.components,
+        skipped, unscanned: new Set(), keep: new Set(), overrides
       });
-      const entries = [
-        ...files,
-        { path: 'index.md', content: buildIndex(manifest) },
-        { path: '.figstyle.json', content: JSON.stringify(manifest, null, 2) }
-      ].map((f) => ({ path: basePrefix() + f.path, content: f.content }));
+      const entries = [...files, ...rootFiles(manifest)].map((f) => ({ path: basePrefix() + f.path, content: f.content }));
       downloadBlob(new Blob([buildZip(entries)], { type: 'application/zip' }), 'figstyle-design.zip');
       showToast('ZIP downloaded.');
     });
@@ -2173,14 +2186,9 @@
       btnCommitChanges.innerHTML = '<span>⏳</span> Pushing...';
       btnSyncAll.disabled = true;
       gitProgressLog.classList.add('active');
-      gitResultBanner.classList.remove('active');
       gitProgressLog.textContent = '';
-      const log = (message) => {
-        const line = document.createElement('div');
-        line.textContent = message;
-        gitProgressLog.appendChild(line);
-        gitProgressLog.scrollTop = gitProgressLog.scrollHeight;
-      };
+      // Only the current step matters; an error replaces it.
+      const log = (message) => (gitProgressLog.textContent = message);
 
       let pushed = false;
       try {
@@ -2227,19 +2235,21 @@
         });
 
         pushed = true;
-        gitResultTitleText.textContent = `Pull Request #${pr.number} Created!`;
-        gitResultLink.textContent = `View Pull Request #${pr.number} on GitHub ↗`;
+        gitResultTitleText.textContent = `Pull request #${pr.number} created`;
+        const count = (status) => rows.filter((r) => r.selected && r.status === status).length;
+        document.getElementById('gitResultSummary').textContent = [
+          [count('added'), 'added'], [count('modified'), 'changed'], [count('deleted'), 'deleted']
+        ].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(' · ') || 'Shared files updated';
         gitResultLink.href = pr.html_url;
-        gitChangelogPreview.textContent = entry.trim();
-        gitResultBanner.classList.add('active');
-        log('✓ Sync complete!');
-        clearReview('Pull request created. Merge it before the next sync.');
+        clearReview('');
+        gitProgressLog.classList.remove('active');
+        setStep('done');
       } catch (err) {
         log(`❌ Error: ${err.message}`);
         showToast(`Sync failed: ${err.message}`);
       } finally {
         btnCommitChanges.disabled = pushed;
-        btnCommitChanges.innerHTML = '<span>🚀</span> Create pull request';
+        btnCommitChanges.innerHTML = '🚀 Create pull request';
         btnSyncAll.disabled = false;
       }
     });

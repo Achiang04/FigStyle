@@ -2,7 +2,7 @@
 
 // old: the remote .figstyle.json. produced: screen/modal files from this scan.
 // skipped: unticked node ids. unscanned: screens left out of this scan. keep: unticked deletions.
-function planSync({ old, source, syncedPageIds, produced, skipped, unscanned, keep, overrides }) {
+function planSync({ old, source, syncedPageIds, produced, components, skipped, unscanned, keep, overrides }) {
   const sameSource = !old.source || old.source === source;
   const synced = new Set(syncedPageIds);
   const scanned = new Map(produced.map((f) => [f.path, f]));
@@ -18,32 +18,135 @@ function planSync({ old, source, syncedPageIds, produced, skipped, unscanned, ke
   }
   for (const f of produced) {
     if (skipped.has(f.nodeId)) continue;
-    files[f.path] = { kind: f.kind, name: f.name, nodeId: f.nodeId, page: f.page, pageId: f.pageId };
+    files[f.path] = { kind: f.kind, name: f.name, nodeId: f.nodeId, page: f.page, pageId: f.pageId, ...f.notes };
   }
 
+  const allComponents = { ...old.components, ...components };
   const scannedIds = new Set(produced.map((f) => f.nodeId));
   return {
     deletions,
     manifest: {
       source: sameSource ? source : old.source,
       files: Object.fromEntries(Object.keys(files).sort().map((k) => [k, files[k]])),
+      components: Object.fromEntries(Object.keys(allComponents).sort().map((k) => [k, allComponents[k]])),
       overrides: { ...old.overrides, ...overrides },
       skipped: [...new Set([...(old.skipped || []).filter((id) => !scannedIds.has(id)), ...skipped])].sort(),
     },
   };
 }
 
+const specsOf = (manifest) => Object.entries(manifest.files).filter(([path]) => path.endsWith('.md'));
+const label = (text) => String(text).replace(/[\[\]]/g, '');
+const link = (path, text) => `[${label(text)}](${encodeURI(path)})`;
+const stateName = (e) => [e.name, [e.title, e.hint].filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
+
+// Screens and modals by page, then by the screen their states belong to.
 function buildIndex(manifest) {
-  const specs = Object.entries(manifest.files).filter(([path]) => path.endsWith('.md'));
-  const line = ([path, e]) => `- [${e.name.replace(/[\[\]]/g, '')}](${encodeURI(path)})`;
-  let out = '# Design index\n';
+  const specs = specsOf(manifest);
+  let out = '# Design index\n\nStart with [BUILD.md](BUILD.md). Entries under one `###` heading look like states of one screen.\n';
+  const section = (heading, entries) => {
+    out += `\n## ${heading}\n`;
+    const groups = new Map();
+    for (const [path, e] of entries) {
+      const key = e.group || path;
+      groups.set(key, [...(groups.get(key) || []), [path, e]]);
+    }
+    for (const members of groups.values()) {
+      const first = members[0][1];
+      const name = [first.section, first.title || first.name].filter(Boolean).join(' › ');
+      out += `\n### ${name}${members.length > 1 ? ` (${members.length} states)` : ''}\n\n`;
+      out += members.map(([path, e]) => `- ${link(path, stateName(e))}`).join('\n') + '\n';
+    }
+  };
   const screens = specs.filter(([, e]) => e.kind === 'screen');
   for (const page of [...new Set(screens.map(([, e]) => e.page))].sort()) {
-    out += `\n## ${page}\n\n${screens.filter(([, e]) => e.page === page).map(line).join('\n')}\n`;
+    section(page, screens.filter(([, e]) => e.page === page));
   }
   const modals = specs.filter(([, e]) => e.kind === 'modal');
-  if (modals.length) out += `\n## Modals\n\n${modals.map(line).join('\n')}\n`;
+  if (modals.length) section('Modals', modals);
   return out;
+}
+
+// Components the exported screens use, directly or inside another component.
+function usedComponents(manifest) {
+  const all = manifest.components || {};
+  const found = new Set();
+  const add = (file) => {
+    if (found.has(file) || !all[file]) return;
+    found.add(file);
+    all[file].uses.forEach(add);
+  };
+  specsOf(manifest).forEach(([, e]) => (e.components || []).forEach(add));
+  return [...found].sort().map((file) => [file, all[file]]);
+}
+
+function buildComponents(manifest) {
+  const used = usedComponents(manifest);
+  let out = '# Components\n\nBuild a component after the ones it contains.\n';
+  for (const [file, c] of used) {
+    const screens = specsOf(manifest).filter(([, e]) => (e.components || []).includes(file));
+    const parents = used.filter(([, other]) => other.uses.includes(file));
+    out += `\n## ${c.name}\n\n- Spec: ${link(file, file)}\n`;
+    if (c.properties.length) out += `- Properties: ${c.properties.join('; ')}\n`;
+    if (c.variants.length > 1) out += `- Variants: ${c.variants.join('; ')}\n`;
+    if (c.uses.length) out += `- Contains: ${c.uses.map((u) => (manifest.components[u] || { name: u }).name).join(', ')}\n`;
+    if (parents.length) out += `- Inside components: ${parents.map(([, p]) => p.name).join(', ')}\n`;
+    out += `- Used by screens: ${screens.map(([path, e]) => link(path, stateName(e))).join(', ') || 'none directly'}\n`;
+  }
+  return used.length ? out : out + '\nNone.\n';
+}
+
+function buildFlows(manifest) {
+  const specs = specsOf(manifest);
+  const byNode = new Map(specs.map(([path, e]) => [e.nodeId, [path, e]]));
+  let out = '';
+  for (const [path, e] of specs) {
+    if (!(e.flows || []).length) continue;
+    out += `\n## ${link(path, stateName(e))}\n\n`;
+    for (const f of e.flows) {
+      const target = byNode.get(f.to);
+      const to = target ? link(target[0], stateName(target[1])) : f.toName ? `${f.toName} (not exported)` : '';
+      out += `- ${f.trigger} "${f.layer}": ${f.action}${to ? ` → ${to}` : ''}\n`;
+    }
+  }
+  return '# Flows\n\nFrom the Figma prototype. Anything not listed here is undescribed: ask, do not guess.\n' +
+    (out || '\nThe prototype has no interactions. Ask the user how the screens connect.\n');
+}
+
+function buildWarnings(manifest) {
+  const lines = [...specsOf(manifest), ...usedComponents(manifest)]
+    .flatMap(([path, e]) => (e.warnings || []).map((w) => `- ${w} (in ${link(path, e.name)})`));
+  return `# Export warnings\n\nProblems in the design or the export. Raise them with the user; do not work around them silently.\n\n${lines.join('\n') || 'None.'}\n`;
+}
+
+const BUILD = `# Build instructions
+
+Follow these steps in order.
+
+1. **Tokens, then components.** Build the values in \`tokens/\`, then every component in
+   [components.md](components.md), inner components first. **Stop and ask the user to review.**
+2. **Group states.** Screens under one heading in [index.md](index.md) are states of one screen:
+   implement them as one. The grouping is automatic, so check the PNGs and split any that differ.
+3. **Read [flows.md](flows.md).** If a tap or a state is not described, ask. Don't guess.
+   Read [warnings.md](warnings.md) too.
+4. **Build one screen group at a time**, reusing the components. Build modals with the screen that opens them.
+5. **Check every state.** Screenshot it, compare with its PNG, and record pass or fail in
+   \`figstyle-progress.md\` in the project root, outside this folder (a sync overwrites this folder).
+6. **Follow the project's own AGENTS.md / CLAUDE.md** for where code goes and how to run and screenshot it.
+
+Done means: every state in index.md is recorded as pass, or as fail with the reason the user accepted.
+`;
+
+// The files a sync writes besides the specs; a pull request and a ZIP get the same ones.
+function rootFiles(manifest) {
+  return [
+    { path: 'BUILD.md', content: BUILD },
+    { path: 'index.md', content: buildIndex(manifest) },
+    { path: 'components.md', content: buildComponents(manifest) },
+    { path: 'flows.md', content: buildFlows(manifest) },
+    { path: 'warnings.md', content: buildWarnings(manifest) },
+    { path: '.figstyle.json', content: JSON.stringify(manifest, null, 2) }
+  ];
 }
 
 // Git's id for a file. Hand-written because Figma's plugin window has no crypto.subtle.
@@ -128,4 +231,4 @@ function buildZip(entries) {
   return zip;
 }
 
-if (typeof module !== 'undefined') module.exports = { planSync, buildIndex, buildZip, gitBlobSha };
+if (typeof module !== 'undefined') module.exports = { planSync, buildIndex, rootFiles, buildZip, gitBlobSha };

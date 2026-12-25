@@ -1,7 +1,8 @@
 /// <reference types="@figma/plugin-typings" />
 import {
-  describeFrames, groupAlike, hasSheet, hashContent, isModalName, layoutSignature,
-  nameResolver, relativePosition, sanitizeFileName,
+  collectFlows, describeFrames, findSheet, groupAlike, hasInteractiveChild, hashContent, instanceContent,
+  isDefaultName, isEmptyExport, isModalName, isUiAroundPicture, layoutSignature, nameResolver, ownOverrides,
+  relativePosition, sanitizeFileName,
 } from "./sync";
 
 // Show UI with comfortable dimensions
@@ -139,7 +140,7 @@ interface ExtractedNode {
     textAlign?: string;
   };
   assetKey?: string;
-  component?: { name: string; file: string; properties?: Record<string, string | boolean> };
+  component?: { name: string; file: string; properties?: Record<string, string | boolean>; hidden?: string[] };
   children?: ExtractedNode[];
 }
 
@@ -677,6 +678,7 @@ type ComponentTarget = ComponentNode | ComponentSetNode;
 interface SyncContext {
   components: Map<string, { node: ComponentTarget; file: string }>;
   warnings: string[];
+  overridden: Map<string, string[]>; // layer id -> fields an instance changed
 }
 
 interface ProcessOptions {
@@ -690,17 +692,6 @@ async function exportPng(node: SceneNode, scale: number, ms = 20000): Promise<Ui
     .exportAsync({ format: "PNG", constraint: { type: "SCALE", value: scale } })
     .catch(() => null);
   return withTimeout<Uint8Array | null>(task, ms, null);
-}
-
-// Inside a component instance, keep only what can differ per use: texts, icons, nested components.
-// shortcut: nested colour/size overrides are dropped, keep the subtree if agents need them.
-function instanceContent(nodes: ExtractedNode[]): ExtractedNode[] {
-  const out: ExtractedNode[] = [];
-  for (const n of nodes) {
-    if (n.typography || n.assetKey || n.component) out.push(n);
-    else out.push(...instanceContent(n.children || []));
-  }
-  return out;
 }
 
 async function componentRef(node: InstanceNode, sync: SyncContext): Promise<ExtractedNode["component"]> {
@@ -722,7 +713,14 @@ async function componentRef(node: InstanceNode, sync: SyncContext): Promise<Extr
     }
     properties[key.split("#")[0]] = value;
   }
-  return { name: target.name, file: entry.file, properties };
+  // Layers switched off by hand would otherwise come back from the component file.
+  const hidden: string[] = [];
+  for (const { id, overriddenFields } of node.overrides || []) {
+    if (!(overriddenFields as string[]).includes("visible")) continue;
+    const layer = (await figma.getNodeByIdAsync(id)) as SceneNode | null;
+    if (layer && !layer.visible) hidden.push(layer.name);
+  }
+  return { name: target.name, file: entry.file, properties, hidden: hidden.length ? hidden : undefined };
 }
 
 // An image fill on a container that stays a container (e.g. a photo behind text).
@@ -781,7 +779,12 @@ async function processNode(
   }
 
   const isImg = hasImageFillDeep(node);
-  const isAsset = !(options.sync && isRoot) && isIconOrAsset(node, isRoot);
+  const isAsset = !(options.sync && isRoot) && isIconOrAsset(node, isRoot) && !(options.sync && isUiAroundPicture(node));
+  if (options.sync && node.type === "INSTANCE") {
+    for (const { id, overriddenFields } of node.overrides || []) {
+      options.sync.overridden.set(id, [...(options.sync.overridden.get(id) || []), ...(overriddenFields as string[])]);
+    }
+  }
 
   // Check if this node is an icon/vector/image asset container
   if (isAsset && Object.keys(assets).length < (options.maxSvgCount || 80)) {
@@ -846,6 +849,11 @@ async function processNode(
     } else if (options.sync && !svgCode) {
       options.sync.warnings.push(`Icon not exported: ${node.name}`);
     }
+    // An empty export is not an asset: describe the layer itself instead.
+    if (options.sync && svgCode && isEmptyExport(png || svgCode)) {
+      options.sync.warnings.push(`Empty export, asset left out: ${node.name} (${node.type} ${extracted.width}x${extracted.height})`);
+      svgCode = null;
+    }
 
     if (svgCode) {
       assets[assetKey] = {
@@ -861,6 +869,9 @@ async function processNode(
       extracted.assetKey = assetKey;
       if (finalType === "image") {
         extracted.styles.backgroundColor = `[Image Asset: ${node.name}]`;
+      }
+      if (options.sync && hasInteractiveChild(node)) {
+        options.sync.warnings.push(`Flattened into one asset, its controls can't be tapped separately: ${node.name}`);
       }
       return extracted;
     }
@@ -1090,7 +1101,11 @@ async function processNode(
 
   if (options.sync && node.type === "INSTANCE" && !isRoot) {
     extracted.component = await componentRef(node, options.sync);
-    if (extracted.component) extracted.children = instanceContent(extracted.children || []);
+    if (extracted.component) {
+      const { overridden } = options.sync;
+      extracted.children = instanceContent(extracted.children || [], overridden);
+      return ownOverrides(extracted, overridden.get(node.id) || []);
+    }
   }
 
   return extracted;
@@ -1210,6 +1225,7 @@ interface SyncFile {
   nodeId?: string;
   pageId?: string;
   page?: string;
+  notes?: object; // recorded in .figstyle.json, so root files cover screens synced earlier
 }
 
 interface TopFrame {
@@ -1236,26 +1252,6 @@ function topFrames(parent: PageNode | SectionNode, page: PageNode): TopFrame[] {
     else if (node.type === "FRAME" || node.type === "COMPONENT") out.push({ node, page, containerId: parent.id });
   }
   return out;
-}
-
-// Frames that a prototype opens as an overlay, with the layers that open them.
-function overlayLinks(frames: TopFrame[]) {
-  const links: { from: TopFrame; trigger: string; to: string }[] = [];
-  const walk = (node: SceneNode, from: TopFrame) => {
-    if (!node.visible) return;
-    if ("reactions" in node) {
-      for (const reaction of node.reactions) {
-        for (const action of reaction.actions || (reaction.action ? [reaction.action] : [])) {
-          if (action.type === "NODE" && action.navigation === "OVERLAY" && action.destinationId) {
-            links.push({ from, trigger: node.name, to: action.destinationId });
-          }
-        }
-      }
-    }
-    if ("children" in node) node.children.forEach((child) => walk(child, from));
-  };
-  frames.forEach((frame) => walk(frame.node, frame));
-  return links;
 }
 
 function cleanSpecForGit(extracted: ExtractedNode): any {
@@ -1324,6 +1320,7 @@ function cleanWithAssets(node: ExtractedNode, assetRef: (key: string) => object)
 type Progress = (message: string, done?: number, total?: number) => Promise<void>;
 
 async function componentFiles(sync: SyncContext, files: Map<string, SyncFile>, progress: Progress) {
+  const info: Record<string, object> = {};
   let done = 0;
   // The map grows while we walk it: components can use other components.
   for (const { node, file } of sync.components.values()) {
@@ -1336,6 +1333,7 @@ async function componentFiles(sync: SyncContext, files: Map<string, SyncFile>, p
     const options = { sync, maxSvgCount: Infinity };
     const variants = node.type === "COMPONENT_SET" ? node.children : [node];
     const specs: { name: string; spec: ExtractedNode }[] = [];
+    const before = sync.warnings.length;
     for (const variant of variants) {
       if (variant.type !== "COMPONENT") continue;
       const spec = await processNode(variant, assets, options, true);
@@ -1349,7 +1347,27 @@ async function componentFiles(sync: SyncContext, files: Map<string, SyncFile>, p
       variants: specs.map((v) => ({ variantName: v.name, spec: cleanWithAssets(v.spec, assetRef) })),
     };
     files.set(file, { path: file, name: node.name, kind: "shared", content: JSON.stringify(sortKeys(data), null, 2) });
+
+    let definitions: ComponentPropertyDefinitions = {};
+    try {
+      definitions = node.componentPropertyDefinitions || {};
+    } catch (_) {} // Figma throws for some broken component sets.
+    const properties = Object.entries(definitions).map(([key, def]) =>
+      `${key.split("#")[0]}: ${def.type === "VARIANT" ? (def.variantOptions || []).join(" | ") : def.type.toLowerCase().replace("_", " ")}`
+    );
+    const warnings = sync.warnings.slice(before);
+    const unnamed = [node.name, ...Object.keys(definitions).map((k) => k.split("#")[0])].filter(isDefaultName);
+    if (unnamed.length) warnings.push(`Default names in component "${node.name}": ${unnamed.join(", ")}`);
+    sync.warnings.splice(before, Infinity, ...warnings);
+    const uses = new Set<string>();
+    const collect = (n: ExtractedNode) => {
+      if (n.component) uses.add(n.component.file);
+      (n.children || []).forEach(collect);
+    };
+    specs.forEach((v) => collect(v.spec));
+    info[file] = { name: node.name, variants: specs.map((v) => v.name), properties, uses: [...uses].sort(), warnings: [...new Set(warnings)] };
   }
+  return info;
 }
 
 async function tokenFiles(): Promise<SyncFile[]> {
@@ -1460,11 +1478,11 @@ async function scanScreens(options: {
     const ticked = new Set(options.containerIds);
     // Only ticked sections are read. Prototype links never cross pages.
     // shortcut: a modal opened only from an unticked section is found by its name or the Screen/Modal switch.
-    const links = overlayLinks(all.filter((f) => ticked.has(f.containerId)));
-    const overlayTargets = new Set(links.map((l) => l.to));
+    const flows = new Map(all.filter((f) => ticked.has(f.containerId)).map((f) => [f.node.id, collectFlows(f.node)]));
+    const overlayTargets = new Set([...flows.values()].flat().filter((f) => f.action === "overlay").map((f) => f.to));
     const kindOf = (f: TopFrame): "screen" | "modal" =>
       overrides[f.node.id] ||
-      (overlayTargets.has(f.node.id) || isModalName(f.node.name) || hasSheet(f.node) ? "modal" : "screen");
+      (overlayTargets.has(f.node.id) || isModalName(f.node.name) || findSheet<SceneNode>(f.node) ? "modal" : "screen");
     // A top-level component is only a screen or modal when it is used as one.
     const frames = all.filter((f) => f.node.type === "FRAME" || kindOf(f) === "modal");
 
@@ -1476,13 +1494,15 @@ async function scanScreens(options: {
     const basePath = (f: TopFrame) =>
       `${kindOf(f) === "modal" ? "modals" : "screens"}/${pageName(f.page.id, f.page.name)}/${names.get(f.page.id)!(f.node.id, f.node.name)}`;
 
-    const sync: SyncContext = { components: new Map(), warnings: [] };
+    const sync: SyncContext = { components: new Map(), warnings: [], overridden: new Map() };
     // Canvas reading order within each section; frames a little out of line still count as one row.
     const row = (f: TopFrame) => Math.round(f.node.y / 200);
     const targets = frames
       .filter((f) => ticked.has(f.containerId))
       .sort((a, b) => a.containerId.localeCompare(b.containerId) || row(a) - row(b) || a.node.x - b.node.x);
     const read: { nodeId: string; name: string; section: string; kind: string; signature: Set<string>; texts: { text: string; size: number }[] }[] = [];
+    // Specs are written after all frames are read, because a state's name depends on its neighbours.
+    const specs: ((info: { group: string; states: number; title: string; hint: string }) => void)[] = [];
     const files = new Map<string, SyncFile>();
 
     for (let i = 0; i < targets.length; i++) {
@@ -1495,6 +1515,7 @@ async function scanScreens(options: {
       const up = "../".repeat(depth);
 
       const assets: AssetMap = {};
+      const before = sync.warnings.length;
       const extracted = await processNode(node, assets, { sync, maxSvgCount: Infinity }, true);
       if (!extracted) continue;
       const tree = specTree(extracted, storeAssets(assets, depth, files));
@@ -1506,50 +1527,74 @@ async function scanScreens(options: {
       };
       collectTexts(extracted);
       const section = frame.containerId === page.id ? "" : node.parent!.name;
-      read.push({ nodeId: node.id, name: node.name, section: `${frame.containerId}|${section}`, kind, signature: layoutSignature(extracted), texts });
+      // Modals are compared by their panel: the screen behind it would make different sheets look alike.
+      const panelId = kind === "modal" ? findSheet<SceneNode>(node)?.id : undefined;
+      const findNode = (n: ExtractedNode): ExtractedNode | undefined =>
+        n.id === panelId ? n : (n.children || []).map(findNode).find(Boolean);
+      const panel = findNode(extracted);
+      // A sheet's heading names it better than its frame ("Frame 1000002929") does.
+      let heading = { text: "", size: 0 };
+      const findHeading = (n: ExtractedNode) => {
+        const size = n.typography?.segments[0]?.fontSize || 0;
+        if (size > heading.size) heading = { text: n.typography!.characters.trim(), size };
+        (n.children || []).forEach(findHeading);
+      };
+      if (panel) findHeading(panel);
+      const signature = layoutSignature(panel || extracted);
+      read.push({ nodeId: node.id, name: heading.text || node.name, section: `${frame.containerId}|${section}`, kind, signature, texts });
       const png = await exportPng(node, 1, 30000);
       // Stopping here is safer than a sync that would delete the old screenshot.
       if (!png) throw new Error(`Could not export a screenshot of "${node.name}".`);
 
       const used = new Map<string, string>();
       const collect = (n: ExtractedNode) => {
-        if (n.component) used.set(n.component.name, n.component.file);
+        if (n.component) used.set(n.component.file, n.component.name);
         (n.children || []).forEach(collect);
       };
       collect(extracted);
-      const modals: string[] = [];
-      for (const link of links) {
-        if (link.from.node !== node) continue;
-        const target = frames.find((f) => f.node.id === link.to);
-        if (target && kindOf(target) === "modal") {
-          modals.push(`- "${link.trigger}" opens [${target.node.name}](${encodeURI(up + basePath(target) + ".md")})`);
-        }
+      const links: { layer: string; trigger: string; action: string; to?: string; toName?: string }[] = [];
+      for (const flow of flows.get(node.id) || []) {
+        const isUrl = !!flow.to && flow.action === "url";
+        const target = flow.to && !isUrl ? await figma.getNodeByIdAsync(flow.to) : null;
+        links.push({ ...flow, toName: isUrl ? flow.to : target?.name });
       }
-      const imageName = `${base.split("/").pop()}.png`;
-      const content = `# ${kind === "modal" ? "Modal" : "Screen"}: ${node.name} (${extracted.width}x${extracted.height})
+      if (isDefaultName(node.name)) sync.warnings.push(`Default frame name: ${node.name}`);
+      const warnings = [...new Set(sync.warnings.slice(before))];
+      const image = `${base.split("/").pop()}.png`;
 
-Build this ${kind} using the project's existing framework and conventions.
+      specs.push(({ group, states, title, hint }) => {
+        const state = [title, hint].filter(Boolean).join(" · ");
+        const interactions = links.map((link) => {
+          const target = frames.find((f) => f.node.id === link.to);
+          const to = target ? `[${target.node.name}](${encodeURI(up + basePath(target) + ".md")})` : link.toName;
+          return `- ${link.trigger} "${link.layer}": ${link.action}${to ? ` → ${to}` : ""}`;
+        });
+        const content = `# ${kind === "modal" ? "Modal" : "Screen"}: ${node.name}${state ? ` — ${state}` : ""} (${extracted.width}x${extracted.height})
+${states > 1 ? `\nOne of ${states} look-alike states of one ${kind}. See ${up}index.md.\n` : ""}
+Build this ${kind} using the project's existing framework and conventions. Start from ${up}BUILD.md.
 - Use the values in this spec exactly. Don't guess spacing, fonts or colors.
-- Reuse the project's existing components and tokens first (tokens: ${up}tokens/). For each component
-  listed below, read its file and build it only if it doesn't exist.
+- A layer with a \`component\` is built from that component's file. Only what differs here (texts, icons,
+  nested components, overridden styles or size) is listed under it.
 - Use the icon and image files at the given \`asset\` paths. No placeholders.
-${kind === "modal" ? "- This is a modal or bottom sheet: build only the panel. The dimmed screen behind it is context.\n" : ""}- Compare your result with [${imageName}](${encodeURI(imageName)}). If they disagree, this spec wins for
+${kind === "modal" ? "- This is a modal or bottom sheet: build only the panel. The dimmed screen behind it is context.\n" : ""}- Compare your result with [${image}](${encodeURI(image)}). If they disagree, this spec wins for
   values; report the difference.
 
 ## Components
-${[...used].map(([name, file]) => `- [${name}](${encodeURI(up + file)})`).join("\n") || "None."}
+${[...used].map(([file, name]) => `- [${name}](${encodeURI(up + file)})`).join("\n") || "None."}
 
-## Modals opened from here
-${modals.join("\n") || "None found."}
+## Interactions
+${interactions.join("\n") || "None in the prototype. Ask what each control does; don't guess."}
 
 ## Layout
 \`\`\`json
 ${JSON.stringify(tree, null, 2)}
 \`\`\`
 `;
-      const meta = { name: node.name, kind, nodeId: node.id, pageId: page.id, page: page.name };
-      files.set(`${base}.md`, { ...meta, path: `${base}.md`, content });
-      files.set(`${base}.png`, { ...meta, path: `${base}.png`, content: png });
+        const meta = { name: node.name, kind, nodeId: node.id, pageId: page.id, page: page.name };
+        const notes = { section, group, title, hint, components: [...used.keys()].sort(), flows: links, warnings };
+        files.set(`${base}.md`, { ...meta, path: `${base}.md`, content, notes });
+        files.set(`${base}.png`, { ...meta, path: `${base}.png`, content: png });
+      });
     }
 
     // Look-alikes are only compared within one section and one kind.
@@ -1558,8 +1603,13 @@ ${JSON.stringify(tree, null, 2)}
     const frameInfo = Object.fromEntries(
       read.map((f, i) => [f.nodeId, { section: f.section.split("|")[1], group: groups[i], ...described[i] }])
     );
+    // A group is stored by its first frame's id, which stays the same when other sections are synced.
+    specs.forEach((write, i) => {
+      const members = read.filter((_, at) => groups[at] === groups[i]);
+      write({ group: members[0].nodeId, states: members.length, ...described[i] });
+    });
 
-    await componentFiles(sync, files, progress);
+    const components = await componentFiles(sync, files, progress);
     await progress("Step 3 of 4: Reading color and text styles");
     for (const file of await tokenFiles()) files.set(file.path, file);
 
@@ -1572,7 +1622,8 @@ ${JSON.stringify(tree, null, 2)}
         unscanned: frames.filter((f) => !ticked.has(f.containerId)).map((f) => f.node.id),
         files: [...files.values()],
         frames: frameInfo,
-        warnings: sync.warnings,
+        components,
+        warnings: [...new Set(sync.warnings)],
       },
     });
   } catch (err: any) {
