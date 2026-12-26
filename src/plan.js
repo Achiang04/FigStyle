@@ -36,7 +36,9 @@ function planSync({ old, source, syncedPageIds, produced, components, skipped, u
 }
 
 const specsOf = (manifest) => Object.entries(manifest.files).filter(([path]) => path.endsWith('.md'));
-const label = (text) => String(text).replace(/[\[\]]/g, '');
+const label = (text) => String(text).replace(/\s+/g, ' ').replace(/[\[\]]/g, '');
+// Drawn by the phone itself, so never built.
+const isDeviceChrome = (name) => /status ?bar|home indicator/i.test(name);
 const link = (path, text) => `[${label(text)}](${encodeURI(path)})`;
 const stateName = (e) => [e.name, [e.title, e.hint].filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
 
@@ -53,7 +55,7 @@ function buildIndex(manifest) {
     }
     for (const members of groups.values()) {
       const first = members[0][1];
-      const name = [first.section, first.title || first.name].filter(Boolean).join(' › ');
+      const name = label([first.section, first.title || first.name].filter(Boolean).join(' › '));
       out += `\n### ${name}${members.length > 1 ? ` (${members.length} states)` : ''}\n\n`;
       out += members.map(([path, e]) => `- ${link(path, stateName(e))}`).join('\n') + '\n';
     }
@@ -87,11 +89,21 @@ function buildComponents(manifest) {
     const screens = specsOf(manifest).filter(([, e]) => (e.components || []).includes(file));
     const parents = used.filter(([, other]) => other.uses.includes(file));
     out += `\n## ${c.name}\n\n- Spec: ${link(file, file)}\n`;
+    if (isDeviceChrome(c.name)) {
+      out += '- Do not build: the phone draws this.\n';
+      continue;
+    }
     if (c.properties.length) out += `- Properties: ${c.properties.join('; ')}\n`;
     if (c.variants.length > 1) out += `- Variants: ${c.variants.join('; ')}\n`;
     if (c.uses.length) out += `- Contains: ${c.uses.map((u) => (manifest.components[u] || { name: u }).name).join(', ')}\n`;
     if (parents.length) out += `- Inside components: ${parents.map(([, p]) => p.name).join(', ')}\n`;
-    out += `- Used by screens: ${screens.map(([path, e]) => link(path, stateName(e))).join(', ') || 'none directly'}\n`;
+    // Counts per screen group, not one link per state: index.md already lists those.
+    const counts = new Map();
+    for (const [, e] of screens) {
+      const group = label([e.section, e.title || e.name].filter(Boolean).join(' › '));
+      counts.set(group, (counts.get(group) || 0) + 1);
+    }
+    out += `- Used by: ${[...counts].map(([group, n]) => `${group} (${n})`).join(', ') || 'no screen directly'}\n`;
   }
   return used.length ? out : out + '\nNone.\n';
 }
@@ -121,13 +133,15 @@ function buildWarnings(manifest) {
 
 const BUILD = `# Build instructions
 
-Follow these steps in order.
+If \`figstyle-progress.md\` exists in the project root, this is an update: read
+[Updating an earlier build](#updating-an-earlier-build) first. Otherwise follow these steps in order.
 
 1. **Tokens, then components.** Build the values in \`tokens/\`, then every component in
    [components.md](components.md), inner components first. **Stop and ask the user to review.**
 2. **Group states.** Screens under one heading in [index.md](index.md) are states of one screen:
    implement them as one. The grouping is automatic, so check the PNGs and split any that differ.
-3. **Read [flows.md](flows.md).** If a tap or a state is not described, ask. Don't guess.
+3. **Read [flows.md](flows.md).** If a tap or a state is not described there or in the
+   project's AGENTS.md / CLAUDE.md, ask. Don't guess.
    Read [warnings.md](warnings.md) too.
 4. **Build one screen group at a time**, reusing the components. Build modals with the screen that opens them.
 5. **Check every state.** Screenshot it, compare with its PNG, and record pass or fail in
@@ -135,6 +149,28 @@ Follow these steps in order.
 6. **Follow the project's own AGENTS.md / CLAUDE.md** for where code goes and how to run and screenshot it.
 
 Done means: every state in index.md is recorded as pass, or as fail with the reason the user accepted.
+Then write \`Built from: <commit>\` at the top of \`figstyle-progress.md\`, where the commit is the output
+of \`git log -1 --format=%h -- .\` run in this folder.
+
+## Updating an earlier build
+
+Work out what to do yourself; don't ask the user which screens are new or changed. Take the commit
+from the \`Built from:\` line, and run both of these in this folder:
+
+- \`git diff --name-status <commit> -- .\` for what changed since that build
+- \`git status --short -- .\` for anything not committed yet
+
+Then, using the steps above for how to build and check:
+
+- **New:** a state in index.md that the progress file does not list. Build it.
+- **Changed:** its spec or PNG differs. Update the existing code. If only names or wording in the
+  spec differ, and the design is the same, leave the code alone.
+- **Components, tokens, assets:** apply changes to these first, then check the screens that use them.
+  Stop for review only if a component is new or looks different.
+- **Removed or renamed:** ask before deleting code.
+- **Everything else:** leave it alone.
+
+With no \`Built from:\` line, compare every state in index.md with what is built.
 `;
 
 // The files a sync writes besides the specs; a pull request and a ZIP get the same ones.

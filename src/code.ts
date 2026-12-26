@@ -9,14 +9,24 @@ import {
 figma.showUI(__html__, { width: 540, height: 680, themeColors: true });
 
 // Listen to selection changes on the canvas
+// Extracting a large selection blocks Figma, so it waits while the Git Sync tab is open.
+let gitTabOpen = false;
+let selectionSkipped = false;
 figma.on("selectionchange", () => {
-  extractCurrentSelection();
+  if (gitTabOpen) selectionSkipped = true;
+  else extractCurrentSelection();
 });
 
 // Handle messages from the UI
 figma.ui.onmessage = async (msg: { type: string; options?: any }) => {
   if (msg.type === "extract") {
     await extractCurrentSelection(msg.options);
+  } else if (msg.type === "git-tab") {
+    gitTabOpen = msg.options.open;
+    if (!gitTabOpen && selectionSkipped) {
+      selectionSkipped = false;
+      await extractCurrentSelection();
+    }
   } else if (msg.type === "scan-screens") {
     await scanScreens(msg.options);
   } else if (msg.type === "get-containers") {
@@ -633,6 +643,20 @@ async function exportNodeToSvg(node: SceneNode): Promise<string | null> {
   return withTimeout(exportTask, 6000, null);
 }
 
+async function exportUnclippedSvg(node: SceneNode): Promise<{ svg?: string; why?: string }> {
+  let copy: SceneNode | undefined;
+  try {
+    copy = node.clone(); // lands on the current page
+    const svg = await exportNodeToSvg(copy);
+    if (!svg) return { why: "its copy could not be exported" };
+    return isEmptyExport(svg) ? { why: "its copy is empty too" } : { svg: optimizeSvg(svg) };
+  } catch (e: any) {
+    return { why: `copy failed: ${e?.message || e}` }; // e.g. view-only access
+  } finally {
+    copy?.remove();
+  }
+}
+
 // Extract image asset as lightweight PNG & base64 dataUri
 async function exportNodeToImage(
   node: SceneNode,
@@ -849,9 +873,20 @@ async function processNode(
     } else if (options.sync && !svgCode) {
       options.sync.warnings.push(`Icon not exported: ${node.name}`);
     }
+    // Figma renders nothing for a layer outside its frame's clip; a copy on the page is not clipped.
+    // Not limited to "vector": a failed SVG export falls back to a 1x1 PNG, which counts as "image".
+    let why = "";
+    if (options.sync && svgCode && !isImg && isEmptyExport(png || svgCode)) {
+      const copy = await exportUnclippedSvg(node);
+      if (copy.svg) {
+        svgCode = copy.svg;
+        finalType = "vector";
+        png = dataUri = undefined;
+      } else why = `; ${copy.why}`;
+    }
     // An empty export is not an asset: describe the layer itself instead.
     if (options.sync && svgCode && isEmptyExport(png || svgCode)) {
-      options.sync.warnings.push(`Empty export, asset left out: ${node.name} (${node.type} ${extracted.width}x${extracted.height})`);
+      options.sync.warnings.push(`Empty export, asset left out: ${node.name} (${node.type} ${extracted.width}x${extracted.height}${why})`);
       svgCode = null;
     }
 
@@ -1433,6 +1468,8 @@ async function tokenFiles(): Promise<SyncFile[]> {
 async function sendContainers(pageId: string) {
   const page = figma.root.children.find((p) => p.id === pageId);
   if (!page) return;
+  // The pause lets the loading bar paint before Figma blocks on a large page.
+  await new Promise((resolve) => setTimeout(resolve, 50));
   await page.loadAsync();
   const frames = topFrames(page, page);
   const countIn = (id: string) => frames.filter((f) => f.containerId === id).length;
@@ -1576,7 +1613,7 @@ Build this ${kind} using the project's existing framework and conventions. Start
 - A layer with a \`component\` is built from that component's file. Only what differs here (texts, icons,
   nested components, overridden styles or size) is listed under it.
 - Use the icon and image files at the given \`asset\` paths. No placeholders.
-${kind === "modal" ? "- This is a modal or bottom sheet: build only the panel. The dimmed screen behind it is context.\n" : ""}- Compare your result with [${image}](${encodeURI(image)}). If they disagree, this spec wins for
+${kind === "modal" ? "- This is a modal or bottom sheet: build the panel. If no screen in index.md matches what is dimmed behind it, build that screen too.\n" : ""}- Compare your result with [${image}](${encodeURI(image)}). If they disagree, this spec wins for
   values; report the difference.
 
 ## Components
@@ -1648,6 +1685,7 @@ async function extractCurrentSelection(options: any = {}) {
       type: "loading",
       message: `Scanning ${selection.length} selected layer(s)...`,
     });
+    await new Promise((resolve) => setTimeout(resolve, 50)); // let the message paint
 
     const assets: AssetMap = {};
     const extractedNodes: ExtractedNode[] = [];

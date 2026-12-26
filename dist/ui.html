@@ -1,0 +1,2631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FigStyles</title>
+  <style>
+    :root {
+      --bg-primary: #1e1e1e;
+      --bg-secondary: #252526;
+      --bg-tertiary: #2d2d30;
+      --text-primary: #ffffff;
+      --text-secondary: #969696;
+      --accent: #0d99ff;
+      --accent-hover: #007be5;
+      --border-color: #383838;
+      --code-bg: #181818;
+      --success: #10b981;
+      color-scheme: dark; /* native scrollbars, checkboxes and selects */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      font-size: 12px;
+      user-select: none;
+    }
+
+    /* Header */
+    .header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-secondary);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo-badge {
+      background: linear-gradient(135deg, #0d99ff 0%, #7b61ff 100%);
+      color: #fff;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .header-title {
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .btn-refresh {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+
+    .btn-refresh:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    /* Screen Meta Bar */
+    .meta-bar {
+      padding: 8px 14px;
+      background: var(--bg-primary);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .meta-target {
+      color: var(--text-primary);
+      font-weight: 500;
+      max-width: 320px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge-count {
+      background: var(--bg-tertiary);
+      color: #38bdf8;
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+
+    /* Tabs */
+    .tabs-bar {
+      display: flex;
+      border-bottom: 1px solid var(--border-color);
+      background: var(--bg-secondary);
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 9px 4px;
+      text-align: center;
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: var(--bg-primary);
+    }
+
+    /* Main Content Area */
+    .content-area {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    /* Action bar above code */
+    .action-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .btn-copy-primary {
+      background: var(--accent);
+      border: none;
+      color: #ffffff;
+      padding: 6px 14px;
+      border-radius: 5px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+
+    .btn-copy-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    /* Code Container */
+    .code-box {
+      flex: 1;
+      background: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 10px;
+      overflow: auto;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #d4d4d4;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+
+    /* Assets Grid */
+    .assets-list {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .asset-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      transition: border-color 0.15s;
+    }
+
+    .asset-card:hover {
+      border-color: var(--accent);
+    }
+
+    .asset-preview {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-tertiary);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .asset-preview svg,
+    .asset-preview img {
+      max-width: 32px;
+      max-height: 32px;
+      object-fit: contain;
+    }
+
+    .asset-name {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+
+    .asset-size {
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    .asset-actions {
+      display: flex;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .btn-copy-asset {
+      flex: 1;
+      width: 100%;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 4px 4px;
+      border-radius: 4px;
+      font-size: 9.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-copy-asset:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn-copy-asset:active {
+      transform: scale(0.97);
+    }
+
+    /* States */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      text-align: center;
+      padding: 24px;
+      color: var(--text-secondary);
+    }
+
+    .empty-icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+      opacity: 0.8;
+    }
+
+    .empty-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .empty-desc {
+      font-size: 11.5px;
+      line-height: 1.4;
+      max-width: 280px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(50px);
+      background: #10b981;
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* Git Sync Tab Styles */
+    .git-container {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow-y: auto;
+      gap: 10px;
+      padding-right: 2px;
+    }
+
+    .git-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 7px 10px;
+    }
+
+    .git-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .git-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #71717a;
+      display: inline-block;
+    }
+
+    .git-dot.connected {
+      background: #10b981;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
+    }
+
+    .git-dot.error {
+      background: #ef4444;
+    }
+
+    .btn-toggle-cfg {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+
+    .btn-toggle-cfg:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .git-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .git-card-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .git-form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .git-label {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .git-input-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .git-input {
+      flex: 1;
+      background: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 11px;
+      color: var(--text-primary);
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.15s;
+    }
+
+    .git-input:focus {
+      border-color: var(--accent);
+    }
+
+    .git-input-btn {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      padding: 5px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+
+    .git-input-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    .git-actions-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn-git-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      padding: 6px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+
+    .btn-git-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-git-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-git-secondary {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-radius: 5px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-git-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    .git-select {
+      background: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 11px;
+      color: var(--text-primary);
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Staging file list */
+    .staging-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 2px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .badge-git {
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .badge-git.deleted {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .git-group {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 3px 2px 0;
+    }
+
+    .badge-git.added {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .badge-git.modified {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .badge-git.unchanged {
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+    }
+
+    .git-file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      border: 1px solid var(--border-color);
+      border-radius: 5px;
+      padding: 5px;
+      background: var(--code-bg);
+    }
+
+    .git-file-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 7px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      font-size: 11px;
+      gap: 8px;
+    }
+
+    .git-file-info {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .git-file-name {
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: monospace;
+      font-size: 11px;
+    }
+
+    .git-file-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-file-preview {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      border-radius: 3px;
+      padding: 2px 6px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .btn-file-preview:hover {
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    .git-commit-box {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 10px;
+    }
+
+    .git-textarea {
+      background: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 11px;
+      color: var(--text-primary);
+      outline: none;
+      resize: vertical;
+      min-height: 44px;
+      font-family: inherit;
+    }
+
+    .git-textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .git-radio-group {
+      display: flex;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      align-items: center;
+    }
+
+    .git-radio-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    /* Modal */
+    .git-modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 16px;
+    }
+
+    .git-modal-overlay.active {
+      display: flex;
+    }
+
+    .git-modal-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      width: 100%;
+      max-width: 490px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .git-modal-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .git-modal-close {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 0 4px;
+    }
+
+    .git-modal-close:hover {
+      color: var(--text-primary);
+    }
+
+    .git-modal-body {
+      flex: 1;
+      overflow: auto;
+      padding: 10px;
+    }
+
+    /* Success / Result Banner */
+    .git-result-banner {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 11px;
+    }
+
+    .git-result-banner.active {
+      display: flex;
+    }
+
+    .git-result-title {
+      font-weight: 600;
+      color: #34d399;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .git-link {
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .git-link:hover {
+      text-decoration: underline;
+    }
+
+    .changelog-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-family: monospace;
+      font-size: 10.5px;
+      color: #cbd5e1;
+      max-height: 80px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    .git-progress-log {
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      background: var(--bg-tertiary);
+      border-radius: 4px;
+      padding: 6px 8px;
+    }
+
+    .git-progress-log.active {
+      display: flex;
+    }
+
+    #gitProgress:not([hidden]) { display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
+    #gitProgress progress { width: 100%; accent-color: var(--accent); }
+    #gitProgress small { color: var(--text-secondary); }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #4a4a4a; border-radius: 4px; }
+
+    /* The selection bar and Re-scan belong to the copy tabs only */
+    body.on-git .meta-bar,
+    body.on-git #btnRefresh { display: none; }
+
+    .git-container > * { flex-shrink: 0; }
+    .git-container [hidden] { display: none; }
+    .git-container.local .badge-git,
+    .git-container:not(.has-review) .staging-header { display: none; }
+
+    #gitPageList summary { cursor: pointer; padding: 4px; }
+    #gitPageList summary small { color: #38bdf8; }
+    #gitPageList label input { flex-shrink: 0; }
+    #gitCommitMsg { min-height: 30px; height: 30px; }
+    #gitPageList label { display: flex; gap: 6px; align-items: center; cursor: pointer; padding-top: 3px; padding-bottom: 3px; border-radius: 4px; }
+    #gitPageList label:hover { background: var(--bg-tertiary); }
+
+    .git-file-name small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); font-size: 10px; }
+    .git-alike { font-size: 10.5px; color: #38bdf8; padding: 2px 2px 0 8px; }
+    .git-file-item.in-group { margin-left: 12px; border-left: 3px solid #38bdf8; }
+
+    /* Three views: choose -> review -> done. The long list scrolls, its action stays put. */
+    .git-container { overflow: hidden; }
+    .git-container:has(#gitSettingsCard:not([style*="display: none"])) { overflow-y: auto; }
+    .git-container:has(#gitSettingsCard:not([style*="display: none"])) > :not(.git-header-bar, #gitSettingsCard),
+    .git-container[data-step="select"] > :is(#gitStagingCard, #gitCommitBox, #gitDone),
+    .git-container[data-step="review"] > :is(#gitSyncCard, #gitDone),
+    .git-container[data-step="done"] > :is(#gitSyncCard, #gitStagingCard, #gitCommitBox) { display: none; }
+
+    .git-container > :is(#gitSyncCard, #gitStagingCard):not([hidden]) { flex: 1 1 0; min-height: 0; }
+    #gitPageList, #gitFileList { flex: 1; min-height: 0; overflow-y: auto; }
+    #gitFileList > * { flex-shrink: 0; }
+    .review-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+    #gitProgressLog { max-height: 72px; overflow-y: auto; white-space: pre-wrap; }
+    .git-actions { display: flex; gap: 8px; }
+    .git-actions button { flex: 1; justify-content: center; padding: 9px; }
+    button:disabled { opacity: 0.45; cursor: default; }
+
+    #gitDone { align-items: center; text-align: center; padding: 28px 16px; gap: 10px; }
+    #gitDone .done-mark { font-size: 34px; }
+    #gitResultTitleText { font-size: 15px; font-weight: 600; }
+    #gitDone p { color: var(--text-secondary); font-size: 11.5px; }
+    #gitResultLink { text-decoration: none; justify-content: center; align-self: stretch; padding: 9px; }
+    #gitDone button { align-self: stretch; justify-content: center; padding: 8px; }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="logo-badge">AI SPEC</div>
+      <div class="header-title">FigStyles</div>
+    </div>
+    <button class="btn-refresh" id="btnRefresh" title="Re-scan selection">
+      <span>🔄</span> Re-scan
+    </button>
+  </div>
+
+  <!-- Meta Bar -->
+  <div class="meta-bar">
+    <div class="meta-target" id="metaTarget">No selection</div>
+    <div id="metaAssets">
+      <span class="badge-count" id="badgeCount">0 SVGs</span>
+    </div>
+  </div>
+
+  <!-- Tabs Navigation -->
+  <div class="tabs-bar">
+    <button class="tab-btn active" data-tab="tab-ai">🤖 AI Prompt & Spec</button>
+    <button class="tab-btn" data-tab="tab-assets">📦 SVGs & Assets</button>
+    <button class="tab-btn" data-tab="tab-git">🐙 Git Sync</button>
+  </div>
+
+  <!-- Main Content Panes -->
+  <div class="content-area">
+    <!-- Empty / Loading State Container -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon" id="emptyIcon">🎯</div>
+      <div class="empty-title" id="emptyTitle">Select a Frame or Screen</div>
+      <div class="empty-desc" id="emptyDesc">
+        Click any screen, component, or card in Figma to extract its full hierarchy, typography, and SVG assets in 1 click.
+      </div>
+    </div>
+
+    <!-- Tab 1: AI Prompt & Spec -->
+    <div class="tab-pane" id="tab-ai">
+      <div class="action-row">
+        <div style="color: var(--text-secondary); font-size: 11px;">
+          Paste directly into Antigravity, Cursor, or Claude
+        </div>
+        <button class="btn-copy-primary" id="btnCopyAi">
+          <span>📋</span> Copy AI Spec
+        </button>
+      </div>
+      <div class="code-box" id="codeAi"></div>
+    </div>
+
+    <!-- Tab 2: SVGs & Assets -->
+    <div class="tab-pane" id="tab-assets">
+      <div class="action-row">
+        <div style="color: var(--text-secondary); font-size: 11px;" id="assetSummaryText">
+          0 extracted SVGs
+        </div>
+        <button class="btn-copy-primary" id="btnCopyAllSvgs">
+          <span>📦</span> Copy All Assets (JSON)
+        </button>
+      </div>
+      <div class="assets-list" id="assetsGrid"></div>
+    </div>
+
+    <!-- Tab 3: Git Sync -->
+    <div class="tab-pane" id="tab-git">
+      <div class="git-container" data-step="select">
+        <!-- Status & Settings toggle header -->
+        <div class="git-header-bar">
+          <div class="git-status-pill">
+            <span class="git-dot" id="gitStatusDot"></span>
+            <span id="gitStatusText">GitHub not connected (optional)</span>
+          </div>
+          <button class="btn-toggle-cfg" id="btnToggleSettings">
+            <span>⚙️</span> GitHub
+          </button>
+        </div>
+
+        <!-- Collapsible Configuration Card -->
+        <div class="git-card" id="gitSettingsCard" style="display: none;">
+          <div class="git-card-title">
+            <span>🐙 GitHub Repository Settings</span>
+            <span style="font-size: 10px; color: var(--text-secondary);">Stored locally</span>
+          </div>
+
+          <div class="git-form-group">
+            <label class="git-label">Personal Access Token (PAT)</label>
+            <div class="git-input-row">
+              <input type="password" class="git-input" id="gitTokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+              <button class="git-input-btn" id="btnToggleTokenVis" title="Show/Hide Token">👁️</button>
+            </div>
+            <div style="font-size: 9.5px; color: var(--text-secondary); margin-top: 1px;">
+              Fine-grained token with <code>Contents</code> and <code>Pull requests</code> write access, or a classic token with <code>repo</code> scope.
+            </div>
+          </div>
+
+          <div class="git-form-group">
+            <label class="git-label">Repository (owner/repo)</label>
+            <input type="text" class="git-input" id="gitRepoInput" placeholder="e.g. acme-org/design-system" />
+          </div>
+
+          <div style="display: flex; gap: 8px;">
+            <div class="git-form-group" style="flex: 1;">
+              <label class="git-label">Target Branch</label>
+              <input type="text" class="git-input" id="gitBranchInput" value="main" placeholder="main" />
+            </div>
+            <div class="git-form-group" style="flex: 1;">
+              <label class="git-label">Base Directory</label>
+              <input type="text" class="git-input" id="gitPathInput" value="design-system/" placeholder="design-system/" />
+            </div>
+          </div>
+
+          <div class="git-actions-row">
+            <button class="btn-git-primary" id="btnSaveGitSettings">
+              <span>💾</span> Save & Test Connection
+            </button>
+            <button class="btn-git-secondary" id="btnHideSettings">Close</button>
+          </div>
+          <div id="gitConnFeedback" style="font-size: 10.5px; display: none;"></div>
+        </div>
+
+        <div id="gitBusy" role="status" style="font-size: 11px;" hidden>⏳ Reading your canvas selection. Figma may pause for a moment.</div>
+
+        <!-- Sync Controls Card -->
+        <div class="git-card" id="gitSyncCard">
+          <div class="git-card-title">
+            <span>🔍 Pages and sections</span>
+          </div>
+          <div id="gitPageList" style="font-size: 11px;">⏳ Loading pages...</div>
+          <button class="btn-git-primary" id="btnSyncAll" style="justify-content: center;">
+            <span>⚡</span> Scan screens
+          </button>
+        </div>
+
+        <!-- Staging & Diff Area -->
+        <div class="git-card" id="gitStagingCard" hidden>
+          <div class="review-top">
+            <button class="btn-git-secondary" id="btnBack">← Sections</button>
+            <span id="gitScanCount" style="font-size: 10.5px; color: #38bdf8; font-weight: 600;"></span>
+          </div>
+          <div class="staging-header">
+            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
+              <input type="checkbox" id="gitSelectAll" checked />
+              <span style="font-weight: 600; color: var(--text-primary);">Select all</span>
+            </label>
+            <div id="stagingDiffStats" style="display: flex; gap: 6px;">
+              <span class="badge-git added" id="badgeAddedCount">0 Added</span>
+              <span class="badge-git modified" id="badgeModifiedCount">0 Modified</span>
+              <span class="badge-git deleted" id="badgeDeletedCount">0 Deleted</span>
+              <span class="badge-git unchanged" id="badgeUnchangedCount">0 Unchanged</span>
+            </div>
+          </div>
+
+          <div id="gitProgress" role="status" hidden>
+            <div id="gitProgressText"></div>
+            <progress id="gitProgressBar" aria-label="Scan progress"></progress>
+            <small id="gitProgressDetail"></small>
+          </div>
+
+          <div class="git-file-list" id="gitFileList">
+            <div style="color: var(--text-secondary); text-align: center; padding: 20px; font-size: 11px;">
+              Open a page, tick its sections, then click "Scan screens".
+            </div>
+          </div>
+        </div>
+
+        <!-- Commit & Push Section -->
+        <div class="git-commit-box" id="gitCommitBox" hidden>
+          <div class="git-form-group" id="gitCommitGroup">
+            <label class="git-label">Commit Message</label>
+            <textarea class="git-textarea" id="gitCommitMsg" placeholder="feat(design): sync screens from Figma">feat(design): sync screens from Figma</textarea>
+          </div>
+
+          <!-- Progress Log -->
+          <div class="git-progress-log" id="gitProgressLog"></div>
+
+          <div class="git-actions">
+            <button class="btn-git-secondary" id="btnDownloadZip">⬇ Download ZIP</button>
+            <button class="btn-git-primary" id="btnCommitChanges">🚀 Create pull request</button>
+          </div>
+        </div>
+
+        <div class="git-card" id="gitDone" role="status">
+          <div class="done-mark">🎉</div>
+          <div id="gitResultTitleText"></div>
+          <p id="gitResultSummary"></p>
+          <a href="#" target="_blank" class="btn-git-primary" id="gitResultLink">Open on GitHub ↗</a>
+          <p>Merge it before the next sync.</p>
+          <button class="btn-git-secondary" id="btnSyncMore">Sync more screens</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JSON Preview Modal -->
+  <div class="git-modal-overlay" id="gitPreviewModal">
+    <div class="git-modal-card">
+      <div class="git-modal-header">
+        <span id="gitModalTitle">Preview Spec</span>
+        <button class="git-modal-close" id="btnGitModalClose">✕</button>
+      </div>
+      <div class="git-modal-body">
+        <div class="code-box" id="gitModalCode" style="max-height: 380px;"></div>
+      </div>
+      <div style="padding: 8px 12px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="btn-git-secondary" id="btnGitModalCopy">📋 Copy JSON</button>
+        <button class="btn-git-primary" id="btnGitModalDone">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div class="toast" id="toast">Copied to clipboard!</div>
+
+  <script>
+    let currentData = null;
+
+    // UI elements
+    const emptyState = document.getElementById('emptyState');
+    const emptyIcon = document.getElementById('emptyIcon');
+    const emptyTitle = document.getElementById('emptyTitle');
+    const emptyDesc = document.getElementById('emptyDesc');
+
+    const metaTarget = document.getElementById('metaTarget');
+    const badgeCount = document.getElementById('badgeCount');
+    const btnRefresh = document.getElementById('btnRefresh');
+
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabPanes = {
+      'tab-ai': document.getElementById('tab-ai'),
+      'tab-assets': document.getElementById('tab-assets'),
+      'tab-git': document.getElementById('tab-git')
+    };
+
+    const codeAi = document.getElementById('codeAi');
+    const btnCopyAi = document.getElementById('btnCopyAi');
+
+    const assetsGrid = document.getElementById('assetsGrid');
+    const assetSummaryText = document.getElementById('assetSummaryText');
+    const btnCopyAllSvgs = document.getElementById('btnCopyAllSvgs');
+    const toast = document.getElementById('toast');
+
+    // Git Sync DOM Elements
+    const gitStatusDot = document.getElementById('gitStatusDot');
+    const gitStatusText = document.getElementById('gitStatusText');
+    const btnToggleSettings = document.getElementById('btnToggleSettings');
+    const gitSettingsCard = document.getElementById('gitSettingsCard');
+    const gitTokenInput = document.getElementById('gitTokenInput');
+    const btnToggleTokenVis = document.getElementById('btnToggleTokenVis');
+    const gitRepoInput = document.getElementById('gitRepoInput');
+    const gitBranchInput = document.getElementById('gitBranchInput');
+    const gitPathInput = document.getElementById('gitPathInput');
+    const btnSaveGitSettings = document.getElementById('btnSaveGitSettings');
+    const btnHideSettings = document.getElementById('btnHideSettings');
+    const gitConnFeedback = document.getElementById('gitConnFeedback');
+
+    const gitScanCount = document.getElementById('gitScanCount');
+    const gitPageList = document.getElementById('gitPageList');
+    const btnSyncAll = document.getElementById('btnSyncAll');
+    const btnDownloadZip = document.getElementById('btnDownloadZip');
+    const btnBack = document.getElementById('btnBack');
+    const setStep = (step) => (document.querySelector('.git-container').dataset.step = step);
+    btnBack.addEventListener('click', () => setStep('select'));
+    document.getElementById('btnSyncMore').addEventListener('click', () => setStep('select'));
+    const badgeDeletedCount = document.getElementById('badgeDeletedCount');
+
+    const gitSelectAll = document.getElementById('gitSelectAll');
+    const badgeAddedCount = document.getElementById('badgeAddedCount');
+    const badgeModifiedCount = document.getElementById('badgeModifiedCount');
+    const badgeUnchangedCount = document.getElementById('badgeUnchangedCount');
+    const gitFileList = document.getElementById('gitFileList');
+
+    const gitCommitMsg = document.getElementById('gitCommitMsg');
+    const gitProgressLog = document.getElementById('gitProgressLog');
+    const gitResultTitleText = document.getElementById('gitResultTitleText');
+    const gitResultLink = document.getElementById('gitResultLink');
+    const btnCommitChanges = document.getElementById('btnCommitChanges');
+
+    const gitPreviewModal = document.getElementById('gitPreviewModal');
+    const gitModalTitle = document.getElementById('gitModalTitle');
+    const gitModalCode = document.getElementById('gitModalCode');
+    const btnGitModalClose = document.getElementById('btnGitModalClose');
+    const btnGitModalCopy = document.getElementById('btnGitModalCopy');
+    const btnGitModalDone = document.getElementById('btnGitModalDone');
+
+    // Git Sync State
+    let gitSettings = {
+      token: '',
+      repo: '',
+      branch: 'main',
+      path: 'design-system/'
+    };
+    // Decides what a sync keeps, adds and deletes. Inlined into ui.html by build.js.
+
+// old: the remote .figstyle.json. produced: screen/modal files from this scan.
+// skipped: unticked node ids. unscanned: screens left out of this scan. keep: unticked deletions.
+function planSync({ old, source, syncedPageIds, produced, components, skipped, unscanned, keep, overrides }) {
+  const sameSource = !old.source || old.source === source;
+  const synced = new Set(syncedPageIds);
+  const scanned = new Map(produced.map((f) => [f.path, f]));
+  const files = {};
+  const deletions = [];
+
+  for (const [path, entry] of Object.entries(old.files || {})) {
+    const next = scanned.get(path);
+    const stillThere = next || skipped.has(entry.nodeId) || unscanned.has(entry.nodeId);
+    // Only this Figma file's own screens on the pages just scanned may be deleted.
+    if (!stillThere && sameSource && synced.has(entry.pageId) && !keep.has(path)) deletions.push(path);
+    else files[path] = entry;
+  }
+  for (const f of produced) {
+    if (skipped.has(f.nodeId)) continue;
+    files[f.path] = { kind: f.kind, name: f.name, nodeId: f.nodeId, page: f.page, pageId: f.pageId, ...f.notes };
+  }
+
+  const allComponents = { ...old.components, ...components };
+  const scannedIds = new Set(produced.map((f) => f.nodeId));
+  return {
+    deletions,
+    manifest: {
+      source: sameSource ? source : old.source,
+      files: Object.fromEntries(Object.keys(files).sort().map((k) => [k, files[k]])),
+      components: Object.fromEntries(Object.keys(allComponents).sort().map((k) => [k, allComponents[k]])),
+      overrides: { ...old.overrides, ...overrides },
+      skipped: [...new Set([...(old.skipped || []).filter((id) => !scannedIds.has(id)), ...skipped])].sort(),
+    },
+  };
+}
+
+const specsOf = (manifest) => Object.entries(manifest.files).filter(([path]) => path.endsWith('.md'));
+const label = (text) => String(text).replace(/\s+/g, ' ').replace(/[\[\]]/g, '');
+// Drawn by the phone itself, so never built.
+const isDeviceChrome = (name) => /status ?bar|home indicator/i.test(name);
+const link = (path, text) => `[${label(text)}](${encodeURI(path)})`;
+const stateName = (e) => [e.name, [e.title, e.hint].filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
+
+// Screens and modals by page, then by the screen their states belong to.
+function buildIndex(manifest) {
+  const specs = specsOf(manifest);
+  let out = '# Design index\n\nStart with [BUILD.md](BUILD.md). Entries under one `###` heading look like states of one screen.\n';
+  const section = (heading, entries) => {
+    out += `\n## ${heading}\n`;
+    const groups = new Map();
+    for (const [path, e] of entries) {
+      const key = e.group || path;
+      groups.set(key, [...(groups.get(key) || []), [path, e]]);
+    }
+    for (const members of groups.values()) {
+      const first = members[0][1];
+      const name = label([first.section, first.title || first.name].filter(Boolean).join(' › '));
+      out += `\n### ${name}${members.length > 1 ? ` (${members.length} states)` : ''}\n\n`;
+      out += members.map(([path, e]) => `- ${link(path, stateName(e))}`).join('\n') + '\n';
+    }
+  };
+  const screens = specs.filter(([, e]) => e.kind === 'screen');
+  for (const page of [...new Set(screens.map(([, e]) => e.page))].sort()) {
+    section(page, screens.filter(([, e]) => e.page === page));
+  }
+  const modals = specs.filter(([, e]) => e.kind === 'modal');
+  if (modals.length) section('Modals', modals);
+  return out;
+}
+
+// Components the exported screens use, directly or inside another component.
+function usedComponents(manifest) {
+  const all = manifest.components || {};
+  const found = new Set();
+  const add = (file) => {
+    if (found.has(file) || !all[file]) return;
+    found.add(file);
+    all[file].uses.forEach(add);
+  };
+  specsOf(manifest).forEach(([, e]) => (e.components || []).forEach(add));
+  return [...found].sort().map((file) => [file, all[file]]);
+}
+
+function buildComponents(manifest) {
+  const used = usedComponents(manifest);
+  let out = '# Components\n\nBuild a component after the ones it contains.\n';
+  for (const [file, c] of used) {
+    const screens = specsOf(manifest).filter(([, e]) => (e.components || []).includes(file));
+    const parents = used.filter(([, other]) => other.uses.includes(file));
+    out += `\n## ${c.name}\n\n- Spec: ${link(file, file)}\n`;
+    if (isDeviceChrome(c.name)) {
+      out += '- Do not build: the phone draws this.\n';
+      continue;
+    }
+    if (c.properties.length) out += `- Properties: ${c.properties.join('; ')}\n`;
+    if (c.variants.length > 1) out += `- Variants: ${c.variants.join('; ')}\n`;
+    if (c.uses.length) out += `- Contains: ${c.uses.map((u) => (manifest.components[u] || { name: u }).name).join(', ')}\n`;
+    if (parents.length) out += `- Inside components: ${parents.map(([, p]) => p.name).join(', ')}\n`;
+    // Counts per screen group, not one link per state: index.md already lists those.
+    const counts = new Map();
+    for (const [, e] of screens) {
+      const group = label([e.section, e.title || e.name].filter(Boolean).join(' › '));
+      counts.set(group, (counts.get(group) || 0) + 1);
+    }
+    out += `- Used by: ${[...counts].map(([group, n]) => `${group} (${n})`).join(', ') || 'no screen directly'}\n`;
+  }
+  return used.length ? out : out + '\nNone.\n';
+}
+
+function buildFlows(manifest) {
+  const specs = specsOf(manifest);
+  const byNode = new Map(specs.map(([path, e]) => [e.nodeId, [path, e]]));
+  let out = '';
+  for (const [path, e] of specs) {
+    if (!(e.flows || []).length) continue;
+    out += `\n## ${link(path, stateName(e))}\n\n`;
+    for (const f of e.flows) {
+      const target = byNode.get(f.to);
+      const to = target ? link(target[0], stateName(target[1])) : f.toName ? `${f.toName} (not exported)` : '';
+      out += `- ${f.trigger} "${f.layer}": ${f.action}${to ? ` → ${to}` : ''}\n`;
+    }
+  }
+  return '# Flows\n\nFrom the Figma prototype. Anything not listed here is undescribed: ask, do not guess.\n' +
+    (out || '\nThe prototype has no interactions. Ask the user how the screens connect.\n');
+}
+
+function buildWarnings(manifest) {
+  const lines = [...specsOf(manifest), ...usedComponents(manifest)]
+    .flatMap(([path, e]) => (e.warnings || []).map((w) => `- ${w} (in ${link(path, e.name)})`));
+  return `# Export warnings\n\nProblems in the design or the export. Raise them with the user; do not work around them silently.\n\n${lines.join('\n') || 'None.'}\n`;
+}
+
+const BUILD = `# Build instructions
+
+If \`figstyle-progress.md\` exists in the project root, this is an update: read
+[Updating an earlier build](#updating-an-earlier-build) first. Otherwise follow these steps in order.
+
+1. **Tokens, then components.** Build the values in \`tokens/\`, then every component in
+   [components.md](components.md), inner components first. **Stop and ask the user to review.**
+2. **Group states.** Screens under one heading in [index.md](index.md) are states of one screen:
+   implement them as one. The grouping is automatic, so check the PNGs and split any that differ.
+3. **Read [flows.md](flows.md).** If a tap or a state is not described there or in the
+   project's AGENTS.md / CLAUDE.md, ask. Don't guess.
+   Read [warnings.md](warnings.md) too.
+4. **Build one screen group at a time**, reusing the components. Build modals with the screen that opens them.
+5. **Check every state.** Screenshot it, compare with its PNG, and record pass or fail in
+   \`figstyle-progress.md\` in the project root, outside this folder (a sync overwrites this folder).
+6. **Follow the project's own AGENTS.md / CLAUDE.md** for where code goes and how to run and screenshot it.
+
+Done means: every state in index.md is recorded as pass, or as fail with the reason the user accepted.
+Then write \`Built from: <commit>\` at the top of \`figstyle-progress.md\`, where the commit is the output
+of \`git log -1 --format=%h -- .\` run in this folder.
+
+## Updating an earlier build
+
+Work out what to do yourself; don't ask the user which screens are new or changed. Take the commit
+from the \`Built from:\` line, and run both of these in this folder:
+
+- \`git diff --name-status <commit> -- .\` for what changed since that build
+- \`git status --short -- .\` for anything not committed yet
+
+Then, using the steps above for how to build and check:
+
+- **New:** a state in index.md that the progress file does not list. Build it.
+- **Changed:** its spec or PNG differs. Update the existing code. If only names or wording in the
+  spec differ, and the design is the same, leave the code alone.
+- **Components, tokens, assets:** apply changes to these first, then check the screens that use them.
+  Stop for review only if a component is new or looks different.
+- **Removed or renamed:** ask before deleting code.
+- **Everything else:** leave it alone.
+
+With no \`Built from:\` line, compare every state in index.md with what is built.
+`;
+
+// The files a sync writes besides the specs; a pull request and a ZIP get the same ones.
+function rootFiles(manifest) {
+  return [
+    { path: 'BUILD.md', content: BUILD },
+    { path: 'index.md', content: buildIndex(manifest) },
+    { path: 'components.md', content: buildComponents(manifest) },
+    { path: 'flows.md', content: buildFlows(manifest) },
+    { path: 'warnings.md', content: buildWarnings(manifest) },
+    { path: '.figstyle.json', content: JSON.stringify(manifest, null, 2) }
+  ];
+}
+
+// Git's id for a file. Hand-written because Figma's plugin window has no crypto.subtle.
+function gitBlobSha(content) {
+  const encoder = new TextEncoder();
+  const body = typeof content === 'string' ? encoder.encode(content) : content;
+  const header = encoder.encode(`blob ${body.length}\0`);
+  const length = header.length + body.length;
+  // SHA-1 padding: 0x80, zeros, then the length in bits, to a multiple of 64 bytes.
+  const data = new Uint8Array((((length + 8) >> 6) + 1) * 64);
+  data.set(header);
+  data.set(body, header.length);
+  data[length] = 0x80;
+  const view = new DataView(data.buffer);
+  view.setUint32(data.length - 8, Math.floor(length / 0x20000000));
+  view.setUint32(data.length - 4, (length * 8) >>> 0);
+
+  const rotate = (x, n) => (x << n) | (x >>> (32 - n));
+  const h = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0];
+  const w = new Int32Array(80);
+  for (let block = 0; block < data.length; block += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getInt32(block + i * 4);
+    for (let i = 16; i < 80; i++) w[i] = rotate(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    let [a, b, c, d, e] = h;
+    for (let i = 0; i < 80; i++) {
+      const f = i < 20 ? (b & c) | (~b & d) : i < 40 ? b ^ c ^ d : i < 60 ? (b & c) | (b & d) | (c & d) : b ^ c ^ d;
+      const k = i < 20 ? 0x5a827999 : i < 40 ? 0x6ed9eba1 : i < 60 ? 0x8f1bbcdc : 0xca62c1d6;
+      const next = (rotate(a, 5) + f + e + k + w[i]) | 0;
+      e = d; d = c; c = rotate(b, 30); b = a; a = next;
+    }
+    [a, b, c, d, e].forEach((v, i) => (h[i] = (h[i] + v) | 0));
+  }
+  return h.map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
+// Uncompressed ZIP of [{ path, content: string | Uint8Array }]. PNGs barely compress anyway.
+function buildZip(entries) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+    return n >>> 0;
+  });
+  const crc32 = (bytes) => {
+    let c = 0xffffffff;
+    for (const b of bytes) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  // [size, value] pairs, little endian.
+  const record = (...fields) => {
+    const out = new Uint8Array(fields.reduce((sum, [size]) => sum + size, 0));
+    const view = new DataView(out.buffer);
+    let at = 0;
+    for (const [size, value] of fields) {
+      if (size === 2) view.setUint16(at, value, true);
+      else view.setUint32(at, value, true);
+      at += size;
+    }
+    return out;
+  };
+
+  const encoder = new TextEncoder();
+  const body = [];
+  const directory = [];
+  let offset = 0;
+  for (const { path, content } of entries) {
+    const name = encoder.encode(path);
+    const data = typeof content === 'string' ? encoder.encode(content) : content;
+    // version, UTF-8 names, stored, time, date (1980-01-01), crc, sizes, name and extra length
+    const common = [[2, 20], [2, 0x0800], [2, 0], [2, 0], [2, 0x21], [4, crc32(data)],
+      [4, data.length], [4, data.length], [2, name.length], [2, 0]];
+    const local = record([4, 0x04034b50], ...common);
+    body.push(local, name, data);
+    directory.push(record([4, 0x02014b50], [2, 20], ...common, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]), name);
+    offset += local.length + name.length + data.length;
+  }
+  const directorySize = directory.reduce((sum, part) => sum + part.length, 0);
+  const end = record([4, 0x06054b50], [2, 0], [2, 0], [2, entries.length], [2, entries.length],
+    [4, directorySize], [4, offset], [2, 0]);
+
+  const parts = [...body, ...directory, end];
+  const zip = new Uint8Array(offset + directorySize + end.length);
+  parts.reduce((at, part) => (zip.set(part, at), at + part.length), 0);
+  return zip;
+}
+
+if (typeof module !== 'undefined') module.exports = { planSync, buildIndex, rootFiles, buildZip, gitBlobSha };
+
+
+    let figmaFile = { source: '', pages: [] };
+    let base = null;   // GitHub state the review is compared against
+    let scan = null;   // last result from the plugin sandbox
+    let review = null; // rows and changes built from base + scan
+    let skipped = new Set(); // unticked screen/modal node ids
+    let keep = new Set();    // unticked deletions (manifest paths)
+    let overrides = {};      // node id -> 'screen' | 'modal'
+    let activePreviewContent = '';
+
+    // Show Toast
+    function showToast(text = 'Copied to clipboard!') {
+      toast.textContent = text;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2000);
+    }
+
+    // Copy to clipboard helper (fast & non-blocking)
+    async function copyText(text, successMsg = 'Copied to clipboard!') {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg);
+          return;
+        }
+      } catch (err) {
+        // Fallback below
+      }
+
+      try {
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.top = '0';
+        textArea.style.left = '-9999px';
+        textArea.style.width = '1px';
+        textArea.style.height = '1px';
+        textArea.style.opacity = '0';
+        textArea.setAttribute('readonly', '');
+        document.body.appendChild(textArea);
+        textArea.select();
+        const successful = document.execCommand('copy');
+        document.body.removeChild(textArea);
+        if (successful) {
+          showToast(successMsg);
+        } else {
+          showToast('Copy failed, please copy manually');
+        }
+      } catch (e) {
+        showToast('Copy failed');
+      }
+    }
+
+    // ==========================================
+    // PNG & Image Handling Helpers
+    // ==========================================
+    const pendingPngRequests = {};
+
+    function base64ToBlob(base64, mimeType = 'image/png') {
+      const byteCharacters = atob(base64);
+      const byteArray = new Uint8Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteArray[i] = byteCharacters.charCodeAt(i);
+      }
+      return new Blob([byteArray], { type: mimeType });
+    }
+
+    function dataUriToBlob(dataUri) {
+      const parts = dataUri.split(',');
+      const byteString = atob(parts[1]);
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mimeString = mimeMatch ? mimeMatch[1] : 'image/png';
+      const byteArray = new Uint8Array(byteString.length);
+      for (let i = 0; i < byteString.length; i++) {
+        byteArray[i] = byteString.charCodeAt(i);
+      }
+      return new Blob([byteArray], { type: mimeString });
+    }
+
+    async function svgToPngBlob(svgString, width = 100, height = 100, scale = 2) {
+      return new Promise((resolve, reject) => {
+        try {
+          const img = new Image();
+          let cleanSvg = svgString;
+          if (!cleanSvg.includes('xmlns=')) {
+            cleanSvg = cleanSvg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+          }
+          const blob = new Blob([cleanSvg], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              const w = Math.round((width || img.naturalWidth || 100) * scale);
+              const h = Math.round((height || img.naturalHeight || 100) * scale);
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(img, 0, 0, w, h);
+              URL.revokeObjectURL(url);
+              canvas.toBlob((b) => {
+                if (b) resolve(b);
+                else reject(new Error('Canvas toBlob failed'));
+              }, 'image/png');
+            } catch (e) {
+              URL.revokeObjectURL(url);
+              reject(e);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('Failed to render SVG image'));
+          };
+          img.src = url;
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    async function copyImageBlob(blob, filename = 'asset', forceDownload = false) {
+      if (forceDownload) {
+        downloadBlob(blob, `${filename}.png`);
+        showToast(`Downloaded ${filename}.png`);
+        return true;
+      }
+
+      if (navigator.clipboard && window.ClipboardItem) {
+        try {
+          const item = new ClipboardItem({ 'image/png': blob });
+          await navigator.clipboard.write([item]);
+          showToast(`Copied PNG: ${filename}! Paste anywhere (⌘V)`);
+          return true;
+        } catch (err) {
+          console.warn('Clipboard writeImage failed, falling back to download:', err);
+        }
+      }
+
+      downloadBlob(blob, `${filename}.png`);
+      showToast(`Downloaded ${filename}.png (clipboard blocked)`);
+      return true;
+    }
+
+    function requestNodePngFromFigma(nodeId, scale = 2) {
+      return new Promise((resolve, reject) => {
+        const requestId = 'req_' + Math.random().toString(36).substring(2, 9);
+        const timeout = setTimeout(() => {
+          delete pendingPngRequests[requestId];
+          reject(new Error('Figma export timed out'));
+        }, 3000);
+
+        pendingPngRequests[requestId] = {
+          resolve: (data) => {
+            clearTimeout(timeout);
+            resolve(data);
+          },
+          reject: (err) => {
+            clearTimeout(timeout);
+            reject(err);
+          }
+        };
+
+        parent.postMessage({
+          pluginMessage: {
+            type: 'export-asset-png',
+            options: { nodeId, scale, requestId }
+          }
+        }, '*');
+      });
+    }
+
+    async function handleCopyPng(item, forceDownload = false) {
+      // 1. Try native crisp 2x export directly from Figma
+      if (item.id) {
+        try {
+          const res = await requestNodePngFromFigma(item.id, 2);
+          if (res && res.base64) {
+            const blob = base64ToBlob(res.base64);
+            return await copyImageBlob(blob, item.name, forceDownload);
+          }
+        } catch (err) {
+          console.log('Native Figma PNG export fallback:', err);
+        }
+      }
+
+      // 2. Fallback if it is an image asset with dataUri
+      if (item.type === 'image' && item.dataUri) {
+        try {
+          const blob = dataUriToBlob(item.dataUri);
+          return await copyImageBlob(blob, item.name, forceDownload);
+        } catch (err) {
+          console.warn('dataUri to blob failed:', err);
+        }
+      }
+
+      // 3. Fallback for SVG assets: render via canvas
+      if (item.svg) {
+        try {
+          const blob = await svgToPngBlob(item.svg, item.width, item.height, 2);
+          return await copyImageBlob(blob, item.name, forceDownload);
+        } catch (err) {
+          console.warn('svg to blob failed:', err);
+        }
+      }
+
+      showToast('Failed to export PNG');
+    }
+
+    // Tab switching
+    tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tabButtons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const targetTab = btn.getAttribute('data-tab');
+        document.body.classList.toggle('on-git', targetTab === 'tab-git');
+        parent.postMessage({ pluginMessage: { type: 'git-tab', options: { open: targetTab === 'tab-git' } } }, '*');
+        if (targetTab === 'tab-git') {
+          emptyState.style.display = 'none';
+        } else if (!currentData) {
+          emptyState.style.display = 'flex';
+        }
+
+        Object.keys(tabPanes).forEach((k) => {
+          if (k === targetTab) {
+            tabPanes[k].classList.add('active');
+          } else {
+            tabPanes[k].classList.remove('active');
+          }
+        });
+      });
+    });
+
+    // Render Assets
+    function renderAssets(assets) {
+      assetsGrid.innerHTML = '';
+      const keys = Object.keys(assets || {});
+      const svgCount = keys.filter((k) => assets[k].type !== 'image').length;
+      const imgCount = keys.filter((k) => assets[k].type === 'image').length;
+
+      let summaryStr = `${keys.length} extracted assets`;
+      if (imgCount > 0 && svgCount > 0) {
+        summaryStr = `${svgCount} SVGs, ${imgCount} image assets`;
+      } else if (imgCount > 0) {
+        summaryStr = `${imgCount} image assets`;
+      } else if (svgCount > 0) {
+        summaryStr = `${svgCount} SVGs`;
+      }
+      assetSummaryText.textContent = summaryStr;
+      badgeCount.textContent = `${keys.length} Assets`;
+
+      if (keys.length === 0) {
+        assetsGrid.innerHTML = '<div style="color: var(--text-secondary); grid-column: 1/-1; padding: 20px; text-align: center;">No vector icons or assets found in selection.</div>';
+        return;
+      }
+
+      keys.forEach((key) => {
+        const item = assets[key];
+        const card = document.createElement('div');
+        card.className = 'asset-card';
+
+        const preview = document.createElement('div');
+        preview.className = 'asset-preview';
+
+        if (item.type === 'image' && item.dataUri) {
+          const img = document.createElement('img');
+          img.src = item.dataUri;
+          img.alt = item.name;
+          img.style.width = '100%';
+          img.style.height = '100%';
+          img.style.objectFit = 'cover';
+          img.style.borderRadius = Math.abs(item.width - item.height) <= 4 ? '50%' : '4px';
+          preview.appendChild(img);
+        } else {
+          preview.innerHTML = item.svg || '';
+        }
+
+        const name = document.createElement('div');
+        name.className = 'asset-name';
+        name.title = item.name;
+        name.textContent = item.name;
+
+        const size = document.createElement('div');
+        size.className = 'asset-size';
+        const typeLabel = item.type === 'image' ? 'IMG' : 'SVG';
+        size.textContent = `${item.width} × ${item.height}px (${typeLabel})`;
+
+        const actions = document.createElement('div');
+        actions.className = 'asset-actions';
+
+        if (item.type === 'image') {
+          const isCircle = Math.abs(item.width - item.height) <= 4 && item.width <= 96;
+          const radiusStyle = isCircle ? `, borderRadius: ${Math.round(item.width / 2)}` : '';
+
+          const btnCopyTag = document.createElement('button');
+          btnCopyTag.className = 'btn-copy-asset';
+          btnCopyTag.textContent = 'Copy Tag';
+          btnCopyTag.title = 'Copy clean JSX Image component';
+          btnCopyTag.addEventListener('click', () => {
+            copyText(
+              `<Image source={{ uri: "https://images.unsplash.com/photo-placeholder" }} style={{ width: ${item.width}, height: ${item.height}${radiusStyle} }} />`,
+              `Copied JSX Image Tag: ${item.name}`
+            );
+          });
+          actions.appendChild(btnCopyTag);
+
+          const btnCopyPng = document.createElement('button');
+          btnCopyPng.className = 'btn-copy-asset';
+          btnCopyPng.textContent = 'Copy PNG';
+          btnCopyPng.title = 'Copy PNG image (Alt+click to download file, right-click for Data URI)';
+          btnCopyPng.addEventListener('click', async (e) => {
+            const originalText = btnCopyPng.textContent;
+            btnCopyPng.textContent = 'Copying...';
+            try {
+              await handleCopyPng(item, e.altKey || e.metaKey || e.shiftKey);
+              btnCopyPng.textContent = '✓ Copied';
+            } catch (err) {
+              btnCopyPng.textContent = 'Failed';
+            }
+            setTimeout(() => {
+              btnCopyPng.textContent = originalText;
+            }, 1500);
+          });
+          btnCopyPng.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (item.dataUri) {
+              copyText(item.dataUri, `Copied Data URI: ${item.name}`);
+            }
+          });
+          actions.appendChild(btnCopyPng);
+        } else {
+          const btnCopy = document.createElement('button');
+          btnCopy.className = 'btn-copy-asset';
+          btnCopy.textContent = 'Copy SVG';
+          btnCopy.title = 'Copy vector SVG code';
+          btnCopy.addEventListener('click', () => {
+            copyText(item.svg, `Copied SVG: ${item.name}`);
+          });
+          actions.appendChild(btnCopy);
+
+          const btnCopyPng = document.createElement('button');
+          btnCopyPng.className = 'btn-copy-asset';
+          btnCopyPng.textContent = 'Copy PNG';
+          btnCopyPng.title = 'Copy PNG raster image (useful if SVG is complex; Alt+click to download)';
+          btnCopyPng.addEventListener('click', async (e) => {
+            const originalText = btnCopyPng.textContent;
+            btnCopyPng.textContent = 'Copying...';
+            try {
+              await handleCopyPng(item, e.altKey || e.metaKey || e.shiftKey);
+              btnCopyPng.textContent = '✓ Copied';
+            } catch (err) {
+              btnCopyPng.textContent = 'Failed';
+            }
+            setTimeout(() => {
+              btnCopyPng.textContent = originalText;
+            }, 1500);
+          });
+          btnCopyPng.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (item.svg) {
+              const svgUri = `data:image/svg+xml;utf8,${encodeURIComponent(item.svg)}`;
+              copyText(svgUri, `Copied SVG Data URI: ${item.name}`);
+            }
+          });
+          actions.appendChild(btnCopyPng);
+        }
+
+        card.appendChild(preview);
+        card.appendChild(name);
+        card.appendChild(size);
+        card.appendChild(actions);
+        assetsGrid.appendChild(card);
+      });
+    }
+
+    // Copy Buttons
+    btnCopyAi.addEventListener('click', () => {
+      if (currentData && currentData.aiSpec) {
+        copyText(currentData.aiSpec, 'Copied AI Spec!');
+      }
+    });
+
+    btnCopyAllSvgs.addEventListener('click', () => {
+      if (currentData && currentData.assets) {
+        const cleanAssets = {};
+        for (const [k, v] of Object.entries(currentData.assets)) {
+          if (v.type === 'image') {
+            const isCircle = Math.abs(v.width - v.height) <= 4 && v.width <= 96;
+            const radiusStyle = isCircle ? `, borderRadius: ${Math.round(v.width / 2)}` : '';
+            cleanAssets[k] = {
+              name: v.name,
+              type: 'image',
+              width: v.width,
+              height: v.height,
+              renderAs: `<Image source={{ uri: "https://images.unsplash.com/photo-placeholder" }} style={{ width: ${v.width}, height: ${v.height}${radiusStyle} }} />`,
+              assetPath: `assets/${k}.png`,
+            };
+          } else {
+            cleanAssets[k] = v.svg;
+          }
+        }
+        const json = JSON.stringify(cleanAssets, null, 2);
+        copyText(json, 'Copied all assets dictionary!');
+      }
+    });
+
+    btnRefresh.addEventListener('click', () => {
+      parent.postMessage({ pluginMessage: { type: 'extract' } }, '*');
+    });
+
+    // ==========================================
+    // Git Sync & GitHub API Methods
+    // ==========================================
+
+    async function githubApi(endpoint, method = 'GET', body = null) {
+      const token = (gitSettings.token || '').trim();
+      if (!token) throw new Error('Personal Access Token (PAT) is required.');
+      const url = endpoint.startsWith('http') ? endpoint : `https://api.github.com${endpoint}`;
+      const res = await fetch(url, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(body ? { 'Content-Type': 'application/json' } : {})
+        },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw Object.assign(new Error(err.message || `GitHub HTTP ${res.status}`), { status: res.status });
+      }
+      return res.json();
+    }
+
+    function updateStatusPill(connected, label) {
+      if (connected) {
+        gitStatusDot.className = 'git-dot connected';
+        gitStatusText.textContent = label;
+      } else {
+        gitStatusDot.className = 'git-dot';
+        gitStatusText.textContent = label || 'GitHub not connected (optional)';
+      }
+    }
+
+    function showConnFeedback(message, type = 'info') {
+      gitConnFeedback.style.display = 'block';
+      if (type === 'error') {
+        gitConnFeedback.style.color = '#ef4444';
+        gitConnFeedback.textContent = `❌ ${message}`;
+      } else if (type === 'success') {
+        gitConnFeedback.style.color = '#10b981';
+        gitConnFeedback.textContent = `✓ ${message}`;
+      } else {
+        gitConnFeedback.style.color = '#94a3b8';
+        gitConnFeedback.textContent = message;
+      }
+    }
+
+    // Toggle Settings Visibility
+    btnToggleSettings.addEventListener('click', () => {
+      const isHidden = gitSettingsCard.style.display === 'none';
+      gitSettingsCard.style.display = isHidden ? 'flex' : 'none';
+    });
+
+    btnHideSettings.addEventListener('click', () => {
+      gitSettingsCard.style.display = 'none';
+    });
+
+    btnToggleTokenVis.addEventListener('click', () => {
+      gitTokenInput.type = gitTokenInput.type === 'password' ? 'text' : 'password';
+    });
+
+    // Save & Test Settings
+    btnSaveGitSettings.addEventListener('click', async () => {
+      const token = (gitTokenInput.value || '').trim();
+      const repo = (gitRepoInput.value || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
+      const branch = (gitBranchInput.value || '').trim() || 'main';
+      const path = (gitPathInput.value || '').trim() || 'design-system/';
+
+      if (!token && !repo) {
+        gitSettings = { ...gitSettings, token: '', repo: '', branch, path };
+        parent.postMessage({ pluginMessage: { type: 'save-git-settings', options: gitSettings } }, '*');
+        updateStatusPill(false);
+        showConnFeedback('GitHub disconnected and the token removed.', 'success');
+        clearReview('Scan again.');
+        setStep('select');
+        return;
+      }
+      if (!token) {
+        showConnFeedback('Please enter a GitHub Personal Access Token.', 'error');
+        return;
+      }
+      if (!repo || !repo.includes('/')) {
+        showConnFeedback('Please enter a valid repository in format "owner/repo".', 'error');
+        return;
+      }
+
+      gitSettings = { ...gitSettings, token, repo, branch, path };
+
+      showConnFeedback('Testing connection to GitHub repository...', 'info');
+      try {
+        const repoData = await githubApi(`/repos/${repo}`);
+        updateStatusPill(true, `${repoData.full_name} (${branch})`);
+        showConnFeedback(`Connected to ${repoData.full_name} (${repoData.private ? 'Private' : 'Public'})!`, 'success');
+
+        // Post to plugin sandbox to persist
+        parent.postMessage({
+          pluginMessage: {
+            type: 'save-git-settings',
+            options: gitSettings
+          }
+        }, '*');
+
+        // A review built against other settings must not be pushed.
+        clearReview('Settings changed. Scan again.');
+        setStep('select');
+
+        setTimeout(() => {
+          gitSettingsCard.style.display = 'none';
+        }, 1200);
+      } catch (err) {
+        updateStatusPill(false, 'Connection Failed');
+        showConnFeedback(`Connection failed: ${err.message}`, 'error');
+      }
+    });
+
+    // Page > section picker
+    const savedContainers = () => (gitSettings.containers || {})[figmaFile.source] || [];
+    const tickedBoxes = () => [...gitPageList.querySelectorAll('input[data-page]:checked')];
+
+    function updatePageCounts() {
+      gitPageList.querySelectorAll('details').forEach((details) => {
+        const boxes = [...details.querySelectorAll('input[data-page]')];
+        const screens = boxes.filter((b) => b.checked).reduce((sum, b) => sum + Number(b.dataset.own), 0);
+        details.querySelector('summary small').textContent = screens ? ` · ${screens} screens selected` : '';
+      });
+    }
+
+    function pickerRow(text, depth) {
+      const label = document.createElement('label');
+      label.style.paddingLeft = `${16 + depth * 16}px`;
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      label.append(box, document.createTextNode(text));
+      return [label, box];
+    }
+
+    function renderContainers(pageId, containers) {
+      const details = gitPageList.querySelector(`details[data-id="${CSS.escape(pageId)}"]`);
+      if (!details) return;
+      const saved = new Set(savedContainers());
+      const list = details.querySelector('div');
+      list.textContent = containers.length ? '' : 'No screens on this page.';
+      if (!containers.length) return;
+
+      const [allLabel, all] = pickerRow('Select all', 0);
+      list.appendChild(allLabel);
+      const boxes = containers.map((container, i) => {
+        const [label, box] = pickerRow(`${container.name} (${container.count})`, container.depth);
+        box.dataset.page = pageId;
+        box.value = container.id;
+        box.checked = saved.has(container.id);
+        // A section's count includes its subsections, which have their own boxes.
+        let own = container.count;
+        for (let j = i + 1; j < containers.length && containers[j].depth > container.depth; j++) {
+          if (containers[j].depth === container.depth + 1) own -= containers[j].count;
+        }
+        box.dataset.own = own;
+        list.appendChild(label);
+        return box;
+      });
+      // Ticking a section ticks the sections inside it.
+      boxes.forEach((box, i) => box.addEventListener('change', () => {
+        for (let j = i + 1; j < containers.length && containers[j].depth > containers[i].depth; j++) {
+          boxes[j].checked = box.checked;
+        }
+        updatePageCounts();
+      }));
+      all.addEventListener('change', () => {
+        boxes.forEach((box) => (box.checked = all.checked));
+        updatePageCounts();
+      });
+      updatePageCounts();
+    }
+
+    function renderPages() {
+      const saved = (gitSettings.pages || {})[figmaFile.source] || [];
+      gitPageList.innerHTML = '';
+      figmaFile.pages.forEach((page) => {
+        const details = document.createElement('details');
+        details.dataset.id = page.id;
+        const summary = document.createElement('summary');
+        summary.append(document.createTextNode(page.name), document.createElement('small'));
+        const list = document.createElement('div');
+        list.innerHTML = '⏳ Loading sections. Large pages can take a while.<br><progress aria-label="Loading sections"></progress>';
+        details.append(summary, list);
+        // Sections are only loaded for pages you open.
+        details.addEventListener('toggle', () => {
+          if (details.open && !list.querySelector('input')) {
+            parent.postMessage({ pluginMessage: { type: 'get-containers', options: { pageId: page.id } } }, '*');
+          }
+        });
+        gitPageList.appendChild(details);
+        if (saved.includes(page.id)) details.open = true;
+      });
+    }
+
+    const basePrefix = () => {
+      const dir = (gitSettings.path || '').replace(/^\/+|\/+$/g, '');
+      return dir ? `${dir}/` : '';
+    };
+
+    function clearReview(message) {
+      scan = null;
+      review = null;
+      setStep('review');
+      btnDownloadZip.disabled = true;
+      document.getElementById('gitStagingCard').hidden = false;
+      document.querySelector('.git-container').classList.remove('has-review');
+      gitFileList.innerHTML = '';
+      const note = document.createElement('div');
+      note.style.cssText = 'color: var(--text-secondary); text-align: center; padding: 20px; font-size: 11px;';
+      note.textContent = message;
+      gitFileList.appendChild(note);
+    }
+
+    let busySince = 0;
+    let busyTimer = null;
+    let progressCount = '';
+
+    function showElapsed() {
+      const seconds = Math.round((Date.now() - busySince) / 1000);
+      document.getElementById('gitProgressDetail').textContent =
+        `${progressCount}${seconds}s elapsed. Please wait and keep the plugin open.`;
+    }
+
+    // Without a total the bar only animates.
+    function showProgress(message, done, total) {
+      document.getElementById('gitProgressText').textContent = message;
+      const bar = document.getElementById('gitProgressBar');
+      if (total) {
+        bar.max = total;
+        bar.value = done;
+      } else {
+        bar.removeAttribute('value');
+      }
+      progressCount = total ? `${done} of ${total} · ` : '';
+      showElapsed();
+    }
+
+    function setBusy(busy) {
+      clearInterval(busyTimer);
+      if (busy) {
+        busySince = Date.now();
+        busyTimer = setInterval(showElapsed, 1000);
+        gitScanCount.textContent = '';
+      }
+      document.getElementById('gitProgress').hidden = !busy;
+      gitFileList.hidden = busy;
+      btnBack.disabled = busy;
+      // Changing settings or pages mid-scan would not apply to it.
+      btnSaveGitSettings.disabled = busy;
+      gitPageList.querySelectorAll('input').forEach((box) => (box.disabled = busy));
+      btnSyncAll.disabled = busy;
+      btnSyncAll.innerHTML = busy ? '<span>⏳</span> Scanning...' : '<span>⚡</span> Scan screens';
+      if (busy) btnCommitChanges.disabled = btnDownloadZip.disabled = true;
+    }
+
+    async function readBlobText(repo, sha) {
+      const blob = await githubApi(`/repos/${repo}/git/blobs/${sha}`);
+      const bytes = Uint8Array.from(atob(blob.content.replace(/\s/g, '')), (c) => c.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+
+    // Pins the commit we compare against, so the review and the pull request agree.
+    async function loadBase() {
+      const repo = gitSettings.repo.trim();
+      const branch = gitSettings.branch.trim() || 'main';
+      const ref = await githubApi(`/repos/${repo}/git/ref/heads/${branch}`);
+      const commit = await githubApi(`/repos/${repo}/git/commits/${ref.object.sha}`);
+      const tree = await githubApi(`/repos/${repo}/git/trees/${commit.tree.sha}?recursive=1`);
+      if (tree.truncated) throw new Error('Repository is too large to compare safely.');
+      const remote = {};
+      tree.tree.forEach((item) => {
+        if (item.type === 'blob') remote[item.path] = item.sha;
+      });
+      const manifestSha = remote[`${basePrefix()}.figstyle.json`];
+      const manifest = manifestSha ? JSON.parse(await readBlobText(repo, manifestSha)) : { files: {} };
+      return { repo, branch, headSha: ref.object.sha, treeSha: commit.tree.sha, remote, manifest };
+    }
+
+    function requestScan() {
+      const boxes = tickedBoxes();
+      const pageIds = [...new Set(boxes.map((box) => box.dataset.page))];
+      const containerIds = boxes.map((box) => box.value);
+      showProgress('Step 1 of 4: Starting the scan');
+      const sameSource = !base.manifest.source || base.manifest.source === figmaFile.source;
+      parent.postMessage({
+        pluginMessage: {
+          type: 'scan-screens',
+          options: { pageIds, containerIds, overrides: { ...(sameSource ? base.manifest.overrides : {}), ...overrides } }
+        }
+      }, '*');
+    }
+
+    btnSyncAll.addEventListener('click', async () => {
+      const boxes = tickedBoxes();
+      if (boxes.length === 0) {
+        showToast('Open a page and tick at least one section.');
+        return;
+      }
+      gitSettings.pages = { ...gitSettings.pages, [figmaFile.source]: [...new Set(boxes.map((b) => b.dataset.page))] };
+      gitSettings.containers = { ...gitSettings.containers, [figmaFile.source]: boxes.map((b) => b.value) };
+      parent.postMessage({ pluginMessage: { type: 'save-git-settings', options: gitSettings } }, '*');
+
+      setBusy(true);
+      document.getElementById('gitCommitBox').hidden = true;
+      gitProgressLog.classList.remove('active');
+      clearReview('Scanning...');
+      showProgress('Step 1 of 4: Reading your repository');
+      overrides = {};
+      skipped = null;
+      keep = new Set();
+      try {
+        // Without GitHub there is nothing to compare with, and nothing leaves this computer.
+        base = gitSettings.token && gitSettings.repo
+          ? await loadBase()
+          : { local: true, remote: {}, manifest: { files: {} } };
+        requestScan();
+      } catch (err) {
+        setBusy(false);
+        clearReview(`Could not read GitHub: ${err.message}`);
+      }
+    });
+
+    async function startReview(result) {
+      for (const [i, file] of result.files.entries()) {
+        showProgress('Step 4 of 4: Preparing the review', i + 1, result.files.length);
+        file.sha = gitBlobSha(file.content);
+        await new Promise((resolve) => setTimeout(resolve, 0)); // let the bar repaint
+      }
+      scan = result;
+      const produced = new Set(result.files.map((f) => f.nodeId).filter(Boolean));
+      if (!skipped) {
+        skipped = new Set((base.manifest.skipped || []).filter((id) => produced.has(id)));
+      }
+      await updateReview();
+      if (result.warnings.length) {
+        gitProgressLog.classList.add('active');
+        gitProgressLog.textContent = `⚠ ${result.warnings.join('\n⚠ ')}`;
+        gitProgressLog.style.whiteSpace = 'pre-wrap';
+      }
+    }
+
+    async function updateReview() {
+      const prefix = basePrefix();
+      const produced = scan.files.filter((f) => f.kind !== 'shared');
+      const planFor = (kept) => planSync({
+        old: base.manifest, source: scan.source, syncedPageIds: scan.pageIds,
+        produced, components: scan.components, skipped, unscanned: new Set(scan.unscanned), keep: kept, overrides
+      });
+      const plan = planFor(keep);
+      const exists = (path) => base.remote[prefix + path] !== undefined;
+
+      const writes = scan.files.filter((f) => f.kind === 'shared' || !skipped.has(f.nodeId));
+      const generated = rootFiles(plan.manifest);
+      for (const file of generated) file.sha = gitBlobSha(file.content);
+
+      const statusOf = (file) =>
+        !exists(file.path) ? 'added' : base.remote[prefix + file.path] === file.sha ? 'unchanged' : 'modified';
+
+      const changed = [...writes, ...generated].filter((f) => statusOf(f) !== 'unchanged');
+      const deletions = plan.deletions.filter(exists);
+
+      // One row per screen or modal, its spec and screenshot together.
+      const rows = produced.filter((f) => f.path.endsWith('.md')).map((spec) => {
+        const own = produced.filter((f) => f.nodeId === spec.nodeId);
+        const status = !exists(spec.path) ? 'added'
+          : own.every((f) => statusOf(f) === 'unchanged') ? 'unchanged' : 'modified';
+        return { ...spec, status, selected: !skipped.has(spec.nodeId) };
+      });
+      // Candidates include unticked deletions, so their row stays visible.
+      for (const path of planFor(new Set()).deletions.filter((p) => p.endsWith('.md') && exists(p))) {
+        const entry = base.manifest.files[path];
+        rows.push({ ...entry, path, status: 'deleted', selected: !keep.has(path) });
+      }
+
+      review = { rows, changed, deletions, sharedCount: changed.filter((f) => f.kind === 'shared').length };
+      renderReview();
+    }
+
+    function renderReview() {
+      const { rows, changed, deletions, sharedCount } = review;
+      const count = (status) => rows.filter((r) => r.status === status).length;
+      badgeAddedCount.textContent = `${count('added')} Added`;
+      badgeModifiedCount.textContent = `${count('modified')} Changed`;
+      badgeDeletedCount.textContent = `${count('deleted')} Deleted`;
+      badgeUnchangedCount.textContent = `${count('unchanged')} Unchanged`;
+
+      document.getElementById('gitStagingCard').hidden = false;
+      document.getElementById('gitCommitBox').hidden = false;
+      document.querySelector('.git-container').classList.add('has-review');
+      [badgeAddedCount, badgeModifiedCount, badgeDeletedCount, badgeUnchangedCount].forEach(
+        (badge) => (badge.hidden = badge.textContent.startsWith('0 '))
+      );
+      gitFileList.innerHTML = '';
+      const frames = scan.frames || {};
+      const bucket = (map, key) => map.get(key) || map.set(key, []).get(key);
+      const sections = new Map();
+      rows.forEach((row) => {
+        const info = frames[row.nodeId];
+        const name = row.status === 'deleted' ? 'Removed' : info && info.section ? info.section : 'Not in a section';
+        bucket(sections, `${row.page} › ${name}`).push(row);
+      });
+      const addHeading = (text, className) => {
+        const heading = document.createElement('div');
+        heading.className = className;
+        heading.textContent = text;
+        gitFileList.appendChild(heading);
+      };
+      sections.forEach((sectionRows, title) => {
+        addHeading(title, 'git-group');
+        const lookAlikes = new Map();
+        sectionRows.forEach((row) => bucket(lookAlikes, frames[row.nodeId] ? frames[row.nodeId].group : row.path).push(row));
+        let letter = 0;
+        lookAlikes.forEach((members) => {
+          const alike = members.length > 1;
+          if (alike) {
+            const { title: shared } = frames[members[0].nodeId];
+            const name = String.fromCharCode(65 + (letter++ % 26));
+            addHeading(`Group ${name} · ${members.length} frames, likely one screen${shared ? ` · “${shared}”` : ''}`, 'git-alike');
+          }
+          members.forEach((row) => {
+            const item = reviewRow(row, frames[row.nodeId]);
+            if (alike) item.classList.add('in-group');
+            gitFileList.appendChild(item);
+          });
+        });
+      });
+      const summary = document.createElement('div');
+      summary.className = 'git-group';
+      summary.textContent = `Components, tokens and assets changed: ${sharedCount}`;
+      gitFileList.appendChild(summary);
+
+      gitSelectAll.checked = rows.every((r) => r.selected);
+      gitSelectAll.indeterminate = !gitSelectAll.checked && rows.some((r) => r.selected);
+      const total = changed.length + deletions.length;
+      const local = !!base.local;
+      document.querySelector('.git-container').classList.toggle('local', local);
+      document.getElementById('gitCommitGroup').hidden = local;
+      btnCommitChanges.hidden = local;
+      btnCommitChanges.disabled = total === 0;
+      const picked = rows.filter((r) => r.selected && r.status !== 'deleted').length;
+      btnDownloadZip.disabled = picked === 0;
+      gitScanCount.textContent = local ? `${picked} ready` : total === 0 ? 'Nothing to sync' : `${total} files to push`;
+    }
+
+    function setSelected(row, selected) {
+      const set = row.status === 'deleted' ? keep : skipped;
+      const key = row.status === 'deleted' ? row.path : row.nodeId;
+      if (selected) set.delete(key);
+      else set.add(key);
+      // A deleted screen's screenshot follows its spec.
+      if (row.status === 'deleted') {
+        const png = row.path.replace(/\.md$/, '.png');
+        if (selected) keep.delete(png);
+        else keep.add(png);
+      }
+    }
+
+    function reviewRow(row, info) {
+      const item = document.createElement('div');
+      item.className = 'git-file-item';
+      const label = document.createElement('label');
+      label.className = 'git-file-info';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = row.selected;
+      box.addEventListener('change', async () => {
+        setSelected(row, box.checked);
+        await updateReview();
+      });
+      const name = document.createElement('span');
+      name.className = 'git-file-name';
+      name.textContent = row.name;
+      name.title = row.path;
+      if (info && info.hint) {
+        // Tells frames with the same layer name apart.
+        const hint = document.createElement('small');
+        hint.textContent = info.hint;
+        name.appendChild(hint);
+      }
+      label.append(box, name);
+
+      const actions = document.createElement('div');
+      actions.className = 'git-file-actions';
+      const badge = document.createElement('span');
+      badge.className = `badge-git ${row.status}`;
+      badge.textContent = row.status === 'modified' ? 'changed' : row.status;
+      actions.appendChild(badge);
+
+      if (row.status !== 'deleted') {
+        const kind = document.createElement('select');
+        kind.className = 'git-select';
+        kind.setAttribute('aria-label', `Type of ${row.name}`);
+        ['screen', 'modal'].forEach((value) => kind.add(new Option(value, value, false, value === row.kind)));
+        kind.addEventListener('change', () => {
+          overrides[row.nodeId] = kind.value;
+          setBusy(true);
+          clearReview('Scanning...');
+          requestScan();
+        });
+        const preview = document.createElement('button');
+        preview.className = 'btn-file-preview';
+        preview.textContent = 'Preview';
+        preview.addEventListener('click', () => openPreview(row));
+        actions.append(kind, preview);
+      }
+      item.append(label, actions);
+      return item;
+    }
+
+    gitSelectAll.addEventListener('change', async () => {
+      if (!review) return;
+      review.rows.forEach((row) => setSelected(row, gitSelectAll.checked));
+      await updateReview();
+    });
+
+    // Spec preview
+    function openPreview(file) {
+      activePreviewContent = file.content;
+      gitModalTitle.textContent = `${file.name} (${file.path})`;
+      gitModalCode.textContent = file.content;
+      gitPreviewModal.classList.add('active');
+    }
+
+    btnGitModalClose.addEventListener('click', () => {
+      gitPreviewModal.classList.remove('active');
+    });
+
+    btnGitModalDone.addEventListener('click', () => {
+      gitPreviewModal.classList.remove('active');
+    });
+
+    btnGitModalCopy.addEventListener('click', () => {
+      if (activePreviewContent) {
+        copyText(activePreviewContent, 'Copied spec!');
+      }
+    });
+
+    // ==========================================
+    // Pull Request Pipeline
+    // ==========================================
+    function bytesToBase64(bytes) {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(binary);
+    }
+
+    async function updatedChangelog(path, entry) {
+      const { repo, remote } = base;
+      const sha = remote[path];
+      const existing = sha
+        ? await readBlobText(repo, sha)
+        : '# Design System Changelog\nAll changes committed via FigStyles Figma Plugin.\n';
+      const title = '# Design System Changelog';
+      return existing.includes(title) ? existing.replace(title, () => title + entry) : existing + entry;
+    }
+
+    // Everything ticked, whether or not it changed, under the same folder a pull request would use.
+    btnDownloadZip.addEventListener('click', () => {
+      if (!scan) return;
+      const files = scan.files.filter((f) => f.kind === 'shared' || !skipped.has(f.nodeId));
+      const { manifest } = planSync({
+        old: { files: {} }, source: scan.source, syncedPageIds: scan.pageIds,
+        produced: scan.files.filter((f) => f.kind !== 'shared'), components: scan.components,
+        skipped, unscanned: new Set(), keep: new Set(), overrides
+      });
+      const entries = [...files, ...rootFiles(manifest)].map((f) => ({ path: basePrefix() + f.path, content: f.content }));
+      downloadBlob(new Blob([buildZip(entries)], { type: 'application/zip' }), 'figstyle-design.zip');
+      showToast('ZIP downloaded.');
+    });
+
+    btnCommitChanges.addEventListener('click', async () => {
+      if (!review) return;
+      const { rows, changed, deletions, sharedCount } = review;
+      const { repo, branch, headSha, treeSha } = base;
+      const prefix = basePrefix();
+      const commitMsg = (gitCommitMsg.value || '').trim() || 'feat(design): sync screens from Figma';
+
+      btnCommitChanges.disabled = true;
+      btnCommitChanges.innerHTML = '<span>⏳</span> Pushing...';
+      btnSyncAll.disabled = true;
+      gitProgressLog.classList.add('active');
+      gitProgressLog.textContent = '';
+      // Only the current step matters; an error replaces it.
+      const log = (message) => (gitProgressLog.textContent = message);
+
+      let pushed = false;
+      try {
+        log('⏳ [1/3] Uploading files...');
+        const tree = [];
+        for (const file of changed) {
+          const item = { path: prefix + file.path, mode: '100644', type: 'blob' };
+          if (typeof file.content === 'string') {
+            item.content = file.content;
+          } else {
+            const blob = await githubApi(`/repos/${repo}/git/blobs`, 'POST', {
+              content: bytesToBase64(file.content),
+              encoding: 'base64'
+            });
+            item.sha = blob.sha;
+          }
+          tree.push(item);
+        }
+        deletions.forEach((path) => tree.push({ path: prefix + path, mode: '100644', type: 'blob', sha: null }));
+
+        const lines = rows
+          .filter((r) => r.selected && r.status !== 'unchanged')
+          .map((r) => `- **${r.name}** (${r.kind}, ${r.page}): ${r.status === 'modified' ? 'changed' : r.status}`);
+        if (sharedCount) lines.push(`- ${sharedCount} component, token or asset files updated`);
+        const body = lines.join('\n') || '- Index updated';
+        const entry = `\n\n### [${new Date().toISOString().slice(0, 16).replace('T', ' ')}] Design System Sync\n${body}`;
+        tree.push({
+          path: `${prefix}CHANGELOG.md`, mode: '100644', type: 'blob',
+          content: await updatedChangelog(`${prefix}CHANGELOG.md`, entry)
+        });
+
+        log('⏳ [2/3] Creating commit...');
+        const newTree = await githubApi(`/repos/${repo}/git/trees`, 'POST', { base_tree: treeSha, tree });
+        const commit = await githubApi(`/repos/${repo}/git/commits`, 'POST', {
+          message: commitMsg, tree: newTree.sha, parents: [headSha]
+        });
+
+        log('⏳ [3/3] Opening pull request...');
+        const head = `design-sync-${Date.now()}`;
+        await githubApi(`/repos/${repo}/git/refs`, 'POST', { ref: `refs/heads/${head}`, sha: commit.sha });
+        const pr = await githubApi(`/repos/${repo}/pulls`, 'POST', {
+          title: commitMsg, head, base: branch,
+          body: `## Figma Design Sync\n\nGenerated by the FigStyles Figma plugin.\n\n${body}`
+        });
+
+        pushed = true;
+        gitResultTitleText.textContent = `Pull request #${pr.number} created`;
+        const count = (status) => rows.filter((r) => r.selected && r.status === status).length;
+        document.getElementById('gitResultSummary').textContent = [
+          [count('added'), 'added'], [count('modified'), 'changed'], [count('deleted'), 'deleted']
+        ].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(' · ') || 'Shared files updated';
+        gitResultLink.href = pr.html_url;
+        clearReview('');
+        gitProgressLog.classList.remove('active');
+        setStep('done');
+      } catch (err) {
+        log(`❌ Error: ${err.message}`);
+        showToast(`Sync failed: ${err.message}`);
+      } finally {
+        btnCommitChanges.disabled = pushed;
+        btnCommitChanges.innerHTML = '🚀 Create pull request';
+        btnSyncAll.disabled = false;
+      }
+    });
+
+    // Request Git Settings from clientStorage on launch
+    parent.postMessage({ pluginMessage: { type: 'get-git-settings' } }, '*');
+    btnCommitChanges.disabled = true;
+
+    // ==========================================
+    // Plugin Messaging Listener
+    // ==========================================
+    window.onmessage = async (event) => {
+      const msg = event.data.pluginMessage;
+      if (!msg) return;
+
+      const activeTabBtn = document.querySelector('.tab-btn.active');
+      const activeTabId = activeTabBtn ? activeTabBtn.getAttribute('data-tab') : 'tab-ai';
+
+      if (['loading', 'empty-selection', 'extraction-complete'].includes(msg.type)) {
+        document.getElementById('gitBusy').hidden = msg.type !== 'loading';
+      }
+
+      if (msg.type === 'asset-png-exported') {
+        const resolver = pendingPngRequests[msg.requestId];
+        if (resolver) {
+          delete pendingPngRequests[msg.requestId];
+          resolver.resolve(msg);
+        }
+      } else if (msg.type === 'asset-png-error') {
+        const resolver = pendingPngRequests[msg.requestId];
+        if (resolver) {
+          delete pendingPngRequests[msg.requestId];
+          resolver.reject(new Error(msg.error));
+        }
+      } else if (msg.type === 'git-settings-loaded') {
+        parent.postMessage({ pluginMessage: { type: 'get-pages' } }, '*');
+        if (msg.settings) {
+          gitSettings = Object.assign(gitSettings, msg.settings);
+          gitTokenInput.value = gitSettings.token || '';
+          gitRepoInput.value = gitSettings.repo || '';
+          gitBranchInput.value = gitSettings.branch || 'main';
+          gitPathInput.value = gitSettings.path || 'design-system/';
+          renderPages();
+
+          if (gitSettings.token && gitSettings.repo) {
+            updateStatusPill(true, `${gitSettings.repo} (${gitSettings.branch})`);
+            gitSettingsCard.style.display = 'none';
+          }
+        }
+      } else if (msg.type === 'pages-loaded') {
+        figmaFile = msg;
+        renderPages();
+      } else if (msg.type === 'containers-loaded') {
+        renderContainers(msg.pageId, msg.containers);
+      } else if (msg.type === 'git-scanning') {
+        showProgress(msg.message, msg.done, msg.total);
+      } else if (msg.type === 'screens-scanned') {
+        try {
+          await startReview(msg.data);
+        } catch (err) {
+          clearReview(`Could not build the review: ${err.message}`);
+        } finally {
+          setBusy(false);
+        }
+      } else if (msg.type === 'git-scan-error') {
+        setBusy(false);
+        gitScanCount.textContent = '';
+        clearReview(`Scan error: ${msg.message}`);
+      } else if (msg.type === 'loading') {
+        if (activeTabId !== 'tab-git') {
+          emptyState.style.display = 'flex';
+          emptyIcon.textContent = '⏳';
+          emptyTitle.textContent = 'Extracting Design Tokens...';
+          emptyDesc.textContent = msg.message || 'Traversing children and rendering SVGs...';
+          Object.values(tabPanes).forEach((p) => p.classList.remove('active'));
+        }
+      } else if (msg.type === 'empty-selection') {
+        currentData = null;
+        if (activeTabId !== 'tab-git') {
+          emptyState.style.display = 'flex';
+          emptyIcon.textContent = '🎯';
+          emptyTitle.textContent = 'Select a Frame or Screen';
+          emptyDesc.textContent = msg.message || 'Select any layer in Figma to extract styles.';
+          metaTarget.textContent = 'No selection';
+          badgeCount.textContent = '0 Assets';
+          Object.values(tabPanes).forEach((p) => p.classList.remove('active'));
+        }
+      } else if (msg.type === 'extraction-complete') {
+        currentData = msg.data;
+        if (activeTabId !== 'tab-git') {
+          emptyState.style.display = 'none';
+          tabPanes[activeTabId].classList.add('active');
+        }
+
+        // Populate metadata
+        metaTarget.textContent = `${currentData.rootName} (${currentData.width} × ${currentData.height}px)`;
+        badgeCount.textContent = `${currentData.totalAssets} Assets`;
+
+        // Populate tabs
+        codeAi.textContent = currentData.aiSpec;
+        renderAssets(currentData.assets);
+      }
+    };
+  </script>
+</body>
+</html>

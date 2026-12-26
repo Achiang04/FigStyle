@@ -135,19 +135,33 @@ export function groupAlike(items: { key: string; name: string; signature: Set<st
   });
 }
 
-// Per group a title all members share; per frame a few texts no other frame in its section has.
+// Per group a title all members share; per frame the biggest text that sets it apart from them,
+// plus one no other frame in its section has. Frames still named alike are numbered.
 export function describeFrames(frames: { section: string; group: number; texts: { text: string; size: number }[] }[]) {
-  const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
+  const short = (text: string) => {
+    const line = text.replace(/\s+/g, " ").trim();
+    return line.length > 40 ? `${line.slice(0, 39)}…` : line;
+  };
+  // Clock times, initials and symbols say nothing about a state.
+  const says = (t: { text: string }) => !/^\d{1,2}:\d{2}$/.test(t.text) && /\p{L}{3}/u.test(t.text);
+  const seen = new Map<string, number>();
   return frames.map((frame) => {
     const others = new Set(
       frames.filter((f) => f !== frame && f.section === frame.section).flatMap((f) => f.texts.map((t) => t.text))
     );
     const members = frames.filter((f) => f.group === frame.group);
-    const title = frame.texts
-      .filter((t) => !/^\d{1,2}:\d{2}$/.test(t.text) && members.every((m) => m.texts.some((x) => x.text === t.text)))
-      .sort((a, b) => b.size - a.size)[0];
-    const unique = [...new Set(frame.texts.map((t) => t.text).filter((t) => !others.has(t) && t !== title?.text))];
-    return { title: title ? short(title.text) : "", hint: unique.slice(0, 2).map(short).join(" · ") };
+    const shared = (text: string) => members.every((m) => m.texts.some((x) => x.text === text));
+    const texts = frame.texts.filter(says);
+    const title = texts.filter((t) => shared(t.text)).sort((a, b) => b.size - a.size)[0];
+    const apart = texts.filter((t) => t.text !== title?.text);
+    const heading = apart.filter((t) => !shared(t.text)).sort((a, b) => b.size - a.size)[0];
+    const unique = apart.find((t) => !others.has(t.text) && t.text !== heading?.text);
+    let hint = [heading, unique].filter(Boolean).map((t) => short(t!.text)).join(" · ");
+    const key = `${frame.group}|${hint}`;
+    const nth = (seen.get(key) || 0) + 1;
+    seen.set(key, nth);
+    if (nth > 1) hint = [hint, `variant ${nth}`].filter(Boolean).join(" · ");
+    return { title: title ? short(title.text) : "", hint };
   });
 }
 

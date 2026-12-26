@@ -129,6 +129,15 @@ test('frames group by layout, not by text or repeated rows', () => {
     { section: 's', group: 0, texts: [t('Enter your NPI', 24), t('Help'), t('error')] },
   ]);
   assert.deepStrictEqual(first, { title: 'Enter your NPI', hint: 'empty' });
+
+  // States are told apart by their heading, titles stay on one line, and repeats are numbered.
+  const state = (...texts) => ({ section: 's', group: 0, texts: [t('For\nYou', 24), ...texts] });
+  const error = [t('Something went wrong', 18), t('LOADING', 10)];
+  assert.deepStrictEqual(describeFrames([state(...error), state(...error), state(t('All caught up', 18))]), [
+    { title: 'For You', hint: 'Something went wrong' },
+    { title: 'For You', hint: 'Something went wrong · variant 2' },
+    { title: 'For You', hint: 'All caught up' },
+  ]);
 });
 
 test('flows include every action, not only overlays, and skip hidden layers', () => {
@@ -169,9 +178,16 @@ test('root files cover earlier syncs and do not change on an identical re-sync',
   const files = rootFiles(first);
   assert.deepStrictEqual(rootFiles(sync(JSON.parse(files.at(-1).content), produced)), files);
   const text = Object.fromEntries(files.map((f) => [f.path, f.content]));
+  assert.ok(text['BUILD.md'].includes('Built from: <commit>') && text['BUILD.md'].includes('## Updating an earlier build'));
   assert.ok(text['index.md'].includes('(2 states)') && text['index.md'].includes('Home — Home · 2'));
   assert.ok(text['flows.md'].includes('navigate → [Home — Home · 2](screens/a/2.md)'));
-  assert.ok(text['components.md'].includes('screens/a/1.md') && text['warnings.md'].includes('Empty export'));
+  assert.ok(text['components.md'].includes('Used by: S › Home (2)') && text['warnings.md'].includes('Empty export'));
+  const messy = rootFiles(sync({ files: {} }, [spec('1', { title: 'Two\nLines', components: ['components/Bar.json'] })]));
+  assert.ok(messy.find((f) => f.path === 'index.md').content.includes('## S › Two Lines'));
+  const chrome = planSync({ old: { files: {} }, source: 'App', syncedPageIds: ['a'], produced: [spec('1', { components: ['components/Bar.json'] })],
+    components: { 'components/Bar.json': { ...components['components/Card.json'], name: 'iOS Status Bar' } },
+    skipped: new Set(), unscanned: new Set(), keep: new Set(), overrides: {} }).manifest;
+  assert.ok(rootFiles(chrome).find((f) => f.path === 'components.md').content.includes('Do not build'));
   // Syncing only screen 2 keeps what was recorded for screen 1.
   assert.ok(rootFiles(sync(first, [spec('2')], ['1'])).find((f) => f.path === 'flows.md').content.includes('navigate'));
 });
